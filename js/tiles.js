@@ -4,14 +4,27 @@
 const CUSTOM_ICONS_KEY = 'syntaxtiles_custom_icons_v1';
 
 export const TILE_COLORS = [
-  { id: 'blue', name: 'Ocean Blue', hex: '#2563EB' },
-  { id: 'gold', name: 'Sunburst Gold', hex: '#EAB308' },
-  { id: 'purple', name: 'Royal Violet', hex: '#9333EA' },
-  { id: 'pink', name: 'Berry Rose', hex: '#DB2777' },
-  { id: 'emerald', name: 'Emerald Green', hex: '#15803D' },
-  { id: 'teal', name: 'Lagoon Teal', hex: '#0D9488' },
-  { id: 'coral', name: 'Sunset Coral', hex: '#EA580C' },
-  { id: 'slate', name: 'Slate Steel', hex: '#334155' }
+  { id: 'blue', name: 'Ocean Blue', hex: '#2563EB', ink: '#1E40AF', img: 'assets/tiles/tile_blue.png' },
+  { id: 'gold', name: 'Sunburst Gold', hex: '#EAB308', ink: '#A16207', img: 'assets/tiles/tile_gold.png' },
+  { id: 'purple', name: 'Royal Violet', hex: '#9333EA', ink: '#6B21A8', img: 'assets/tiles/tile_purple.png' },
+  { id: 'pink', name: 'Berry Rose', hex: '#DB2777', ink: '#9D174D', img: 'assets/tiles/tile_pink.png' },
+  { id: 'emerald', name: 'Emerald Green', hex: '#15803D', ink: '#166534', img: 'assets/tiles/tile_emerald.png' },
+  { id: 'teal', name: 'Lagoon Teal', hex: '#0D9488', ink: '#115E59', img: 'assets/tiles/tile_teal.png' }
+];
+
+export const OFFICIAL_TILES = [
+  { id: 'official_ic', name: 'IC (Independent)', group: 'Clauses', img: 'assets/tiles/official/ic.png' },
+  { id: 'official_dc', name: 'DC (Dependent)', group: 'Clauses', img: 'assets/tiles/official/dc.png' },
+  { id: 'official_ic_dc', name: 'IC + DC (Both)', group: 'Clauses', img: 'assets/tiles/official/ic_dc.png' },
+  { id: 'official_subject', name: 'Subject', group: 'Components', img: 'assets/tiles/official/subject.png' },
+  { id: 'official_verb', name: 'Verb', group: 'Components', img: 'assets/tiles/official/verb.png' },
+  { id: 'official_object', name: 'Object', group: 'Components', img: 'assets/tiles/official/object.png' },
+  { id: 'official_complement', name: 'Complement', group: 'Components', img: 'assets/tiles/official/complement.png' },
+  { id: 'official_adverbial', name: 'Adverbial', group: 'Components', img: 'assets/tiles/official/adverbial.png' },
+  { id: 'official_simple', name: 'Simple', group: 'Structures', img: 'assets/tiles/official/simple.png' },
+  { id: 'official_compound', name: 'Compound', group: 'Structures', img: 'assets/tiles/official/compound.png' },
+  { id: 'official_complex', name: 'Complex', group: 'Structures', img: 'assets/tiles/official/complex.png' },
+  { id: 'official_compound_complex', name: 'Compound-Complex', group: 'Structures', img: 'assets/tiles/official/compound_complex.png' }
 ];
 
 export const TILE_TEXTURES = TILE_COLORS;
@@ -250,20 +263,45 @@ export function buildGlossyTileSVG(colorOrHex) {
   `;
 }
 
+function findNearestBlankTile(colorOrId) {
+  const raw = String(colorOrId || '').trim().toLowerCase();
+  const direct = TILE_COLORS.find((c) => c.id === raw || c.hex.toLowerCase() === raw);
+  if (direct) return direct;
+  const hex = resolveTileHex(colorOrId).replace('#', '');
+  const r = parseInt(hex.slice(0, 2), 16);
+  const g = parseInt(hex.slice(2, 4), 16);
+  const b = parseInt(hex.slice(4, 6), 16);
+  let best = TILE_COLORS[0];
+  let bestDist = Infinity;
+  for (const c of TILE_COLORS) {
+    const ch = c.hex.replace('#', '');
+    const dr = r - parseInt(ch.slice(0, 2), 16);
+    const dg = g - parseInt(ch.slice(2, 4), 16);
+    const db = b - parseInt(ch.slice(4, 6), 16);
+    const d = dr * dr + dg * dg + db * db;
+    if (d < bestDist) {
+      bestDist = d;
+      best = c;
+    }
+  }
+  return best;
+}
+
 /**
- * Renders the reusable glossy 3D SVG ceramic SYNTAXTILES tile with custom color, text, and top icon.
+ * Renders the authentic SYNTAXTILES 3D glossy PNG tile (real blank ceramic PNGs matching the Welcome S-V-O tiles,
+ * or official Clause/Component/Structure PNG tiles) with custom text and optional top icon.
  */
 export function renderGameTileHTML({
   text = 'Tile',
-  texture = '#2563EB',
+  texture = 'blue',
   icon = 'none',
   size = 'md',
   draggable = false,
   dataAttrs = '',
   extraClass = ''
 }) {
-  const hex = resolveTileHex(texture);
-  const bevel = darkenHex(hex, 0.34);
+  const rawTex = String(texture || 'blue').trim().toLowerCase();
+  const official = OFFICIAL_TILES.find((t) => t.id === rawTex);
   const ico = getTileIcon(icon);
   const hasIcon = ico && ico.type !== 'none';
 
@@ -272,16 +310,32 @@ export function renderGameTileHTML({
     if (ico.type === 'img') {
       iconHTML = `<span class="game-tile-icon" title="${escapeHtml(ico.name)}"><img src="${ico.src}" alt="${escapeHtml(ico.name)}" /></span>`;
     } else if (ico.type === 'svg') {
-      iconHTML = `<span class="game-tile-icon game-tile-icon--svg" style="color:${hex}" title="${escapeHtml(ico.name)}">${ico.svg}</span>`;
+      iconHTML = `<span class="game-tile-icon game-tile-icon--svg" style="color:${resolveTileHex(texture)}" title="${escapeHtml(ico.name)}">${ico.svg}</span>`;
     }
   }
 
+  if (official) {
+    return `
+      <div class="game-tile game-tile--${size} game-tile--official ${hasIcon ? 'game-tile--has-icon' : ''} ${extraClass}"
+           ${draggable ? 'draggable="true"' : ''}
+           ${dataAttrs}>
+        <img class="game-tile-bg" src="${official.img}" alt="${escapeHtml(official.name)}" draggable="false" />
+        ${iconHTML}
+      </div>
+    `;
+  }
+
+  const preset = findNearestBlankTile(texture);
+  const hex = resolveTileHex(texture);
+  const bevel = darkenHex(hex, 0.34);
+  const ink = preset.ink || darkenHex(hex, 0.42);
+
   return `
     <div class="game-tile game-tile--${size} ${hasIcon ? 'game-tile--has-icon' : ''} ${extraClass}"
-         style="--tile-accent:${hex}; --tile-bevel:${bevel};"
+         style="--tile-accent:${hex}; --tile-bevel:${bevel}; --tile-ink:${ink};"
          ${draggable ? 'draggable="true"' : ''}
          ${dataAttrs}>
-      ${buildGlossyTileSVG(hex)}
+      <img class="game-tile-bg" src="${preset.img}" alt="" aria-hidden="true" draggable="false" />
       ${iconHTML}
       <span class="game-tile-label">${escapeHtml(text || 'Tile')}</span>
     </div>

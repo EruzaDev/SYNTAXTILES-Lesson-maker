@@ -7,6 +7,7 @@ import { ADVENTURE_MAPS, getMapById } from '../maps.js';
 import { renderAdventureMap } from '../mapRenderer.js';
 import { renderMediaPlayerHTML } from '../media.js';
 import {
+  OFFICIAL_TILES,
   TILE_COLORS,
   TILE_ICONS,
   escapeHtml,
@@ -749,18 +750,29 @@ function renderVisualTileRow(tile, prefix, { answerColHTML = '', deleteBtnHTML =
             ${TILE_COLORS.map(
               (c) => `
               <button type="button"
-                      class="color-swatch-btn ${currentHex.toLowerCase() === c.hex.toLowerCase() ? 'is-selected' : ''}"
+                      class="color-swatch-btn ${currentHex.toLowerCase() === c.hex.toLowerCase() && !String(tile.texture).startsWith('official_') ? 'is-selected' : ''}"
                       style="background:${c.hex};"
                       data-color-pick="${prefix}"
-                      data-color-val="${c.hex}"
+                      data-color-val="${c.id}"
                       title="${escapeHtml(c.name)}"
                       aria-label="${escapeHtml(c.name)}"></button>
             `
             ).join('')}
-            <label class="custom-color-label" title="Pick any custom color">
-              <input type="color" class="custom-color-input" data-color-custom="${prefix}" value="${currentHex}" />
-              Custom
-            </label>
+          </div>
+          <div class="field-label" style="margin:10px 0 6px;">Or Pick an Official SYNTAXTILES Tile (Clauses, Components &amp; Structures)</div>
+          <div style="display:flex; flex-wrap:wrap; gap:6px;">
+            ${OFFICIAL_TILES.map(
+              (ot) => `
+              <button type="button"
+                      class="icon-pick-btn ${tile.texture === ot.id ? 'is-selected' : ''}"
+                      style="width:46px; height:46px; padding:3px;"
+                      data-color-pick="${prefix}"
+                      data-color-val="${ot.id}"
+                      title="${escapeHtml(ot.group + ': ' + ot.name)}">
+                <img src="${ot.img}" alt="${escapeHtml(ot.name)}" style="width:100%; height:100%; object-fit:contain;" />
+              </button>
+            `
+            ).join('')}
           </div>
         </div>
 
