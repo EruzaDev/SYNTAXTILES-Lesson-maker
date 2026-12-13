@@ -33,14 +33,14 @@ DB_PATH = DATA_DIR / "lessons.db"
 
 GITHUB_RELEASES_APK = os.environ.get(
     "APK_DOWNLOAD_URL",
-    "https://github.com/EruzaDev/SYNTAXTILES/releases/latest",
+    "https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES.apk",
 )
 
 DEMO_TEACHER_ID = "teacher_demo_elena"
 DEMO_TEACHER_EMAIL = "elena@syntaxtiles.edu"
 DEMO_TEACHER_PASS = "teacher123"
 
-app = FastAPI(title="SYNTAXTILES Lesson Maker API", version="1.1.0")
+app = FastAPI(title="SYNTAXTILES Lesson Maker API", version="1.1.1")
 
 app.add_middleware(
     CORSMiddleware,

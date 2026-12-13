@@ -4,7 +4,9 @@ import { ADVENTURE_MAPS, getMapById } from '../maps.js';
 import { escapeHtml } from '../tiles.js';
 import { getCurrentUser, listPublicLessons, triggerLessonDownload, unlockPrivateLesson } from '../store.js';
 
+const APK_RELEASE_URL = 'https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES.apk';
 const EXE_RELEASE_URL = 'https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES.exe';
+const APPIMAGE_RELEASE_URL = 'https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES-x86_64.AppImage';
 
 export async function renderLessonsCorner(container, ctx) {
   let publicLessons = [];
@@ -32,11 +34,14 @@ export async function renderLessonsCorner(container, ctx) {
               Explore publicly shared lessons crafted by teachers, watch embedded YouTube / Google Drive videos or PowerPoints right inside the app, play interactive tile levels, or download lesson packs for SYNTAXTILES.
             </p>
             <div class="hero-cta-row">
-              <a class="btn btn--gold" href="${apkHref}" ${apkHref.startsWith('http') ? 'target="_blank" rel="noopener noreferrer"' : 'download'}>
-                Download APK v1.1.0
+              <a class="btn btn--gold" href="${APK_RELEASE_URL}" target="_blank" rel="noopener noreferrer">
+                Download APK v1.1.1
               </a>
               <a class="btn btn--ivory" href="${EXE_RELEASE_URL}" target="_blank" rel="noopener noreferrer">
-                Download Windows EXE
+                Windows EXE
+              </a>
+              <a class="btn btn--ivory" href="${APPIMAGE_RELEASE_URL}" target="_blank" rel="noopener noreferrer">
+                Linux AppImage
               </a>
               <button type="button" id="hero-teacher-btn" class="btn btn--emerald">
                 ${user ? 'My Teacher Dashboard →' : 'Teacher Sign In →'}
