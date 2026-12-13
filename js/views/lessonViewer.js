@@ -117,8 +117,79 @@ export function renderLessonViewer(container, ctx) {
   });
 }
 
+function buildClassicPreviewQuestions(level) {
+  const exercises = Array.isArray(level?.exercises) ? level.exercises : [];
+  if (exercises.length === 0) return [];
+  const ex = exercises[0];
+  const out = [];
+  const clauseMap = {
+    independent: 'Independent Clause (IC)',
+    dependent: 'Dependent Clause (DC)',
+    both: 'IC + DC (Both)'
+  };
+  out.push({
+    id: `${ex.exercise_id}_s1`,
+    type: 'multiple_choice',
+    prompt: 'Stage 1 • Identify the clause types in this sentence:',
+    sentence: ex.sentence || '',
+    points: 20,
+    explanation: `Clause classification: ${clauseMap[ex.clause_answer] || ex.clause_answer}.`,
+    options: [
+      { id: 'ic', text: 'Independent Clause (IC)', texture: 'official_ic', icon: 'none', isCorrect: ex.clause_answer === 'independent' },
+      { id: 'dc', text: 'Dependent Clause (DC)', texture: 'official_dc', icon: 'none', isCorrect: ex.clause_answer === 'dependent' },
+      { id: 'both', text: 'IC + DC (Both)', texture: 'official_ic_dc', icon: 'none', isCorrect: ex.clause_answer === 'both' }
+    ]
+  });
+
+  const structMap = {
+    simple: 'Simple',
+    compound: 'Compound',
+    complex: 'Complex',
+    compound_complex: 'Compound-Complex'
+  };
+  out.push({
+    id: `${ex.exercise_id}_s3`,
+    type: 'multiple_choice',
+    prompt: 'Stage 3 • Identify the structural sentence type:',
+    sentence: ex.sentence || '',
+    points: 20,
+    explanation: `Sentence structure: ${structMap[ex.structure] || ex.structure}.`,
+    options: [
+      { id: 'simple', text: 'Simple', texture: 'official_simple', icon: 'none', isCorrect: ex.structure === 'simple' },
+      { id: 'compound', text: 'Compound', texture: 'official_compound', icon: 'none', isCorrect: ex.structure === 'compound' },
+      { id: 'complex', text: 'Complex', texture: 'official_complex', icon: 'none', isCorrect: ex.structure === 'complex' },
+      { id: 'compound_complex', text: 'Compound-Complex', texture: 'official_compound_complex', icon: 'none', isCorrect: ex.structure === 'compound_complex' }
+    ]
+  });
+
+  const justs = Array.isArray(ex.justifications) ? ex.justifications : [];
+  const colors = ['blue', 'gold', 'purple', 'teal'];
+  for (const j of justs) {
+    const choices = Array.isArray(j.choices) ? j.choices : [];
+    if (choices.length < 2) continue;
+    out.push({
+      id: j.id || `${ex.exercise_id}_j${j.stage}`,
+      type: 'multiple_choice',
+      prompt: `Stage ${j.stage} Justification • ${j.question || 'Why is this answer correct?'}`,
+      sentence: ex.sentence || '',
+      points: 10,
+      explanation: j.explanation || '',
+      options: choices.map((c, idx) => ({
+        id: c.id || `c${idx}`,
+        text: c.text || '',
+        texture: colors[idx % colors.length],
+        icon: 'none',
+        isCorrect: c.id === j.correct_choice_id
+      }))
+    });
+  }
+  return out;
+}
+
 function renderPlayableLevel(stage, lesson, level, state, rerenderAll) {
-  const questions = level.questions || [];
+  const questions = (level.questions && level.questions.length > 0)
+    ? level.questions
+    : buildClassicPreviewQuestions(level);
   if (questions.length === 0) {
     stage.innerHTML = `<div class="media-empty-state"><p class="media-empty-title">No questions in this level yet.</p></div>`;
     return;

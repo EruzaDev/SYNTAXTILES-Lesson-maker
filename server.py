@@ -40,7 +40,7 @@ DEMO_TEACHER_ID = "teacher_demo_elena"
 DEMO_TEACHER_EMAIL = "elena@syntaxtiles.edu"
 DEMO_TEACHER_PASS = "teacher123"
 
-app = FastAPI(title="SYNTAXTILES Lesson Maker API", version="1.1.2")
+app = FastAPI(title="SYNTAXTILES Lesson Maker API", version="1.1.3")
 
 app.add_middleware(
     CORSMiddleware,
@@ -399,6 +399,46 @@ def init_db() -> None:
         conn.execute(
             "DELETE FROM lessons WHERE id IN ('seed_emerald_clauses', 'seed_forest_vocab', 'seed_frostpeak_private')"
         )
+
+        # Seed default bundled lessons from default_lessons/*.json (e.g. sentences.docx Business Letters)
+        defaults_dir = ROOT_DIR / "default_lessons"
+        if defaults_dir.is_dir():
+            for json_path in sorted(defaults_dir.glob("*.json")):
+                try:
+                    lesson = json.loads(json_path.read_text(encoding="utf-8"))
+                except Exception:
+                    continue
+                if not isinstance(lesson, dict):
+                    continue
+                lid = str(lesson.get("id") or lesson.get("lesson_id") or "").strip()
+                if not lid:
+                    continue
+                existing = conn.execute("SELECT downloads FROM lessons WHERE id = ?", (lid,)).fetchone()
+                downloads = int(existing["downloads"]) if existing else int(lesson.get("downloads") or 0)
+                lesson["id"] = lid
+                lesson["ownerId"] = str(lesson.get("ownerId") or DEMO_TEACHER_ID)
+                lesson["downloads"] = downloads
+                visibility = str(lesson.get("visibility") or "public")
+                access_code = str(lesson.get("accessCode") or "STX-BIZ20")
+                access_password = str(lesson.get("accessPassword") or "")
+                updated_at = str(lesson.get("updatedAt") or datetime.now(timezone.utc).isoformat())
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO lessons
+                        (id, owner_id, visibility, access_code, access_password, downloads, updated_at, payload_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        lid,
+                        lesson["ownerId"],
+                        visibility,
+                        access_code,
+                        access_password,
+                        downloads,
+                        updated_at,
+                        json.dumps(lesson, ensure_ascii=False),
+                    ),
+                )
         conn.commit()
 
 
