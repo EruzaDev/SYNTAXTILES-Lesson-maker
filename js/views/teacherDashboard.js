@@ -117,8 +117,9 @@ export async function renderTeacherDashboard(container, ctx) {
         ${
           filtered.length === 0
             ? `<div class="media-empty-state">
-                <p class="media-empty-title">No lessons match this filter</p>
-                <p class="media-empty-sub">Click "Create New Lesson" to craft your first SYNTAXTILES adventure!</p>
+                <p class="media-empty-title">${totalLessons === 0 ? 'Ready to build your 30-Level Adventure?' : 'No lessons match this filter'}</p>
+                <p class="media-empty-sub">Every new lesson starts from the classic 30-level Emerald Meadows SYNTAXTILES trail — customize levels, upload images/assets &amp; custom tile icons, and publish!</p>
+                ${totalLessons === 0 ? '<button type="button" id="btn-empty-new-lesson" class="btn btn--emerald" style="margin-top:12px;">Start from 30-Level Classic Default</button>' : ''}
               </div>`
             : `<div class="lessons-grid">
                 ${filtered.map((lesson) => renderTeacherCard(lesson)).join('')}
@@ -130,6 +131,11 @@ export async function renderTeacherDashboard(container, ctx) {
 
   // Bindings
   container.querySelector('#btn-new-lesson').addEventListener('click', () => {
+    const fresh = createEmptyLesson(user.name);
+    ctx.openStudio(fresh, 1);
+  });
+
+  container.querySelector('#btn-empty-new-lesson')?.addEventListener('click', () => {
     const fresh = createEmptyLesson(user.name);
     ctx.openStudio(fresh, 1);
   });

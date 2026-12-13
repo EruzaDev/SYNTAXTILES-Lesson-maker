@@ -127,23 +127,40 @@ export function createEmptyLevel(number) {
   };
 }
 
+const CLASSIC_30_LEVEL_TITLES = [
+  'Village Entrance', 'First Wooden Footbridge', 'Footbridge Toward Well', 'Red-Roof Cottage & Well',
+  'Garden Patch Curve', 'Thatch Cottage Bend', 'Village Square House', 'Stream Bend',
+  'Second Wooden Bridge', 'Wooden Cart & Watchtower', 'Watchtower Overlook', 'Golden Wheat Field',
+  'Meadow Cottage', 'Apple Orchard Path', 'Carrot Garden Curve', 'Grazing Sheep Bend',
+  'Wooden Archway Gate', 'Lower Waterfall Bend', 'Third Wooden Bridge', 'Upper Wishing Well',
+  'Twin Cottages Bend', 'Windmill Hillside', 'Orchard Cliff Bend', 'Stone Bridge Approach',
+  'Stone Arch Bridge', 'Mountain Waterfall Overlook', 'Fourth Wooden Bridge', 'Pine Ridge',
+  'Ruin Archway & Cliff', 'Summit Castle Courtyard'
+];
+
 export function createEmptyLesson(teacherName = '') {
   const user = getCurrentUser();
   const levels = [];
-  for (let i = 1; i <= 6; i++) levels.push(createEmptyLevel(i));
+  for (let i = 1; i <= 30; i++) {
+    const lvl = createEmptyLevel(i);
+    lvl.title = `Level ${i}: ${CLASSIC_30_LEVEL_TITLES[i - 1] || `Stage ${i}`}`;
+    levels.push(lvl);
+  }
   return {
     id: generateId('lesson'),
     ownerId: user?.id || '',
-    title: 'Untitled Curated Lesson',
+    title: 'SYNTAXTILES 30-Level Adventure',
     subject: 'Grade 7 English — Sentence Structure',
     gradeLevel: 'Grade 7',
     teacherName: teacherName || user?.name || 'Teacher',
-    description: 'Interactive tile adventure lesson crafted for SYNTAXTILES.',
+    description: 'Classic 30-level Emerald Meadows syntax adventure crafted for SYNTAXTILES.',
     visibility: 'public', // 'public' | 'private'
     accessCode: generateLessonCode(),
     accessPassword: '',
     mapId: 'emerald-meadows',
-    levelCount: 6,
+    levelCount: 30,
+    coverImage: '',
+    assets: [],
     mediaType: 'video', // 'video' | 'ppt' | 'none'
     mediaUrl: '',
     mediaTitle: '',
@@ -456,8 +473,14 @@ export async function initStore() {
     writeLocalUsers(seedLocalUsers());
   }
   if (!localStorage.getItem(STORAGE_KEY)) {
-    const seeded = buildSeedLessons().map((l) => ({ ...l, ownerId: DEMO_TEACHER_ID }));
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify([]));
+  } else {
+    try {
+      const legacySeeds = new Set(['seed_emerald_clauses', 'seed_forest_vocab', 'seed_frostpeak_private']);
+      const cur = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+      const cleaned = Array.isArray(cur) ? cur.filter((l) => !legacySeeds.has(l?.id)) : [];
+      if (cleaned.length !== cur.length) localStorage.setItem(STORAGE_KEY, JSON.stringify(cleaned));
+    } catch { /* ignore */ }
   }
 
   // Restore saved session if present

@@ -195,6 +195,7 @@ function renderPlayableLevel(stage, lesson, level, state, rerenderAll) {
           ${escapeHtml(q.prompt || 'Solve this tile challenge!')}
         </div>
         ${q.sentence ? `<div style="font-size:18px; color:var(--parchment-ink); font-weight:600;">${escapeHtml(q.sentence)}</div>` : ''}
+        ${q.imageUrl ? `<div style="margin-top:10px; text-align:center;"><img src="${escapeHtml(q.imageUrl)}" alt="Question visual" style="max-width:100%; max-height:220px; border-radius:12px; border:3px solid #8A5226; box-shadow:0 6px 14px rgba(34,15,5,0.22);" /></div>` : ''}
       </div>
     </div>
 

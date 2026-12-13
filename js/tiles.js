@@ -135,6 +135,42 @@ export function processUploadedIconFile(file) {
   });
 }
 
+export function processUploadedAssetFile(file, maxDim = 960) {
+  return new Promise((resolve, reject) => {
+    if (!file || !file.type.startsWith('image/')) {
+      reject(new Error('Please select a valid image file (PNG, JPG, SVG, or WebP).'));
+      return;
+    }
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error('Failed to read image file.'));
+    reader.onload = () => {
+      const img = new Image();
+      img.onerror = () => reject(new Error('Could not decode image file.'));
+      img.onload = () => {
+        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement('canvas');
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const isPng = file.type === 'image/png' || file.type === 'image/svg+xml';
+        const dataUrl = isPng ? canvas.toDataURL('image/png') : canvas.toDataURL('image/jpeg', 0.86);
+        resolve({
+          id: `asset_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`,
+          name: file.name.replace(/\.[^.]+$/, '').slice(0, 36) || 'Uploaded Image',
+          src: dataUrl,
+          width: w,
+          height: h
+        });
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+}
+
 export function getTileIcon(id) {
   if (!id || id === 'none') return TILE_ICONS[0];
   if (String(id).startsWith('data:image/')) {
@@ -164,40 +200,52 @@ export function escapeHtml(str) {
 export function buildGlossyTileSVG(colorOrHex) {
   const uid = `stx_${++svgUidCounter}`;
   const base = resolveTileHex(colorOrHex);
-  const dark = darkenHex(base, 0.34);
-  const deep = darkenHex(base, 0.50);
-  const bright = lightenHex(base, 0.42);
+  const dark = darkenHex(base, 0.32);
+  const deep = darkenHex(base, 0.54);
+  const mid = lightenHex(base, 0.18);
+  const glow = lightenHex(base, 0.46);
+  const neon = lightenHex(base, 0.72);
 
   return `
-    <svg class="game-tile-bg" viewBox="0 0 220 224" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <svg class="game-tile-bg" viewBox="0 0 220 232" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="${uid}_skirt" x1="0%" y1="0%" x2="100%" y2="0%">
           <stop offset="0%" stop-color="${deep}" />
-          <stop offset="22%" stop-color="${base}" />
-          <stop offset="50%" stop-color="${dark}" />
-          <stop offset="82%" stop-color="${deep}" />
+          <stop offset="18%" stop-color="${dark}" />
+          <stop offset="50%" stop-color="${base}" />
+          <stop offset="82%" stop-color="${dark}" />
           <stop offset="100%" stop-color="${deep}" />
         </linearGradient>
-        <linearGradient id="${uid}_body" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="${bright}" />
-          <stop offset="42%" stop-color="${base}" />
+        <linearGradient id="${uid}_face" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="${glow}" />
+          <stop offset="32%" stop-color="${mid}" />
+          <stop offset="76%" stop-color="${base}" />
           <stop offset="100%" stop-color="${dark}" />
         </linearGradient>
-        <linearGradient id="${uid}_shine" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72" />
-          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04" />
+        <radialGradient id="${uid}_core" cx="50%" cy="38%" r="58%">
+          <stop offset="0%" stop-color="${neon}" stop-opacity="0.48" />
+          <stop offset="65%" stop-color="${base}" stop-opacity="0.0" />
+          <stop offset="100%" stop-color="${deep}" stop-opacity="0.34" />
+        </radialGradient>
+        <linearGradient id="${uid}_rim" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
+          <stop offset="48%" stop-color="${neon}" stop-opacity="0.78" />
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.88" />
+        </linearGradient>
+        <linearGradient id="${uid}_topglass" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.62" />
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.0" />
         </linearGradient>
       </defs>
-      <!-- 3D Lower Glossy Bevel Skirt -->
-      <rect x="8" y="34" width="204" height="182" rx="44" fill="url(#${uid}_skirt)" stroke="${deep}" stroke-width="3" />
-      <!-- Plump Glossy Colored Tile Body (matches IC / DC / IC+DC tiles!) -->
-      <rect x="8" y="8" width="204" height="186" rx="44" fill="url(#${uid}_body)" stroke="${bright}" stroke-width="4" />
-      <!-- Upper Gloss Reflection -->
-      <rect x="18" y="16" width="184" height="78" rx="34" fill="url(#${uid}_shine)" />
-      <!-- Iconic Top-Left Glossy Highlight Crescent -->
-      <path d="M 28 62 C 28 34, 44 24, 82 22 C 58 32, 42 46, 34 74 C 29 74, 28 68, 28 62 Z" fill="#FFFFFF" opacity="0.78" />
-      <!-- Subtle Inner Bottom Depth -->
-      <rect x="20" y="162" width="180" height="18" rx="9" fill="${deep}" opacity="0.28" />
+      <rect x="6" y="34" width="208" height="190" rx="50" fill="url(#${uid}_skirt)" stroke="${deep}" stroke-width="5" />
+      <rect x="6" y="6" width="208" height="192" rx="48" fill="url(#${uid}_face)" stroke="${deep}" stroke-width="5" />
+      <rect x="11" y="11" width="198" height="182" rx="44" fill="url(#${uid}_core)" />
+      <rect x="16" y="16" width="188" height="172" rx="39" fill="none" stroke="url(#${uid}_rim)" stroke-width="5" />
+      <path d="M 24 88 C 24 34, 46 20, 110 20 C 174 20, 196 34, 196 88 C 166 72, 138 66, 110 66 C 82 66, 54 72, 24 88 Z" fill="url(#${uid}_topglass)" />
+      <path d="M 33 66 C 35 38, 52 28, 76 28 C 82 28, 84 35, 76 41 C 59 50, 48 61, 43 74 C 39 81, 32 76, 33 66 Z" fill="#FFFFFF" opacity="0.94" />
+      <ellipse cx="33" cy="91" rx="6" ry="9" transform="rotate(14 33 91)" fill="#FFFFFF" opacity="0.88" />
+      <path d="M 34 156 C 42 174, 60 182, 88 184" fill="none" stroke="#FFFFFF" stroke-width="4.5" stroke-linecap="round" opacity="0.72" />
+      <path d="M 186 156 C 178 174, 160 182, 132 184" fill="none" stroke="#FFFFFF" stroke-width="3.5" stroke-linecap="round" opacity="0.58" />
     </svg>
   `;
 }

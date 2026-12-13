@@ -11,6 +11,7 @@ import {
   TILE_ICONS,
   escapeHtml,
   getCustomIcons,
+  processUploadedAssetFile,
   processUploadedIconFile,
   renderGameTileHTML,
   resolveTileHex
@@ -208,6 +209,55 @@ function renderStep1Details(body, root, ctx) {
           ${renderMediaPlayerHTML(lesson.mediaUrl, lesson.mediaType, lesson.mediaTitle || lesson.title)}
         </div>
 
+        <div class="tray-box">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:8px; margin-bottom:10px;">
+            <div>
+              <strong style="font-family:var(--font-display); font-size:20px; color:#FFE88A;">Images, Assets &amp; Custom Icons</strong>
+              <div style="font-size:12.5px; color:#CBD5E1;">Upload a lesson cover image, diagrams/assets for questions, or custom tile icons.</div>
+            </div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap;">
+              <label class="btn btn--ivory btn--sm" for="ls-cover-upload">Upload Cover</label>
+              <input id="ls-cover-upload" type="file" accept="image/*" hidden />
+              <label class="btn btn--gold btn--sm" for="ls-asset-upload">+ Upload Image / Asset</label>
+              <input id="ls-asset-upload" type="file" accept="image/*" multiple hidden />
+              <label class="btn btn--emerald btn--sm" for="ls-icon-upload">+ Upload Custom Icon</label>
+              <input id="ls-icon-upload" type="file" accept="image/*" hidden />
+            </div>
+          </div>
+
+          ${lesson.coverImage ? `
+            <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px; background:rgba(0,0,0,0.22); padding:8px 10px; border-radius:12px;">
+              <img src="${lesson.coverImage}" alt="Lesson cover" style="width:88px; height:52px; object-fit:cover; border-radius:8px; border:2px solid #F2D07B;" />
+              <div style="flex:1; font-size:12.5px; color:#FFF6DC;"><strong>Custom Cover Thumbnail</strong><br/>Shown in Lessons Corner &amp; app preview.</div>
+              <button type="button" id="ls-cover-remove" class="btn btn--danger btn--sm">Remove</button>
+            </div>
+          ` : ''}
+
+          ${Array.isArray(lesson.assets) && lesson.assets.length > 0 ? `
+            <div style="font-size:12px; color:#FFE88A; font-weight:700; margin-bottom:6px;">Uploaded Lesson Assets (${lesson.assets.length})</div>
+            <div style="display:flex; gap:8px; flex-wrap:wrap; margin-bottom:10px;">
+              ${lesson.assets.map((a, idx) => `
+                <div style="position:relative; width:74px; background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.2); border-radius:10px; padding:4px; text-align:center;">
+                  <img src="${a.src}" alt="${escapeHtml(a.name)}" style="width:64px; height:48px; object-fit:cover; border-radius:6px; display:block; margin:0 auto 3px;" />
+                  <div style="font-size:10px; color:#E2E8F0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">${escapeHtml(a.name)}</div>
+                  <button type="button" data-del-asset="${idx}" title="Remove asset" style="position:absolute; top:-6px; right:-6px; width:20px; height:20px; border-radius:50%; border:none; background:#DC2626; color:#fff; font-weight:800; cursor:pointer; line-height:1;">&times;</button>
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+
+          ${getCustomIcons().length > 0 ? `
+            <div style="font-size:12px; color:#FFE88A; font-weight:700; margin-bottom:6px;">Custom Tile Icons Library (${getCustomIcons().length})</div>
+            <div style="display:flex; gap:6px; flex-wrap:wrap;">
+              ${getCustomIcons().slice(0, 12).map((ic) => `
+                <div title="${escapeHtml(ic.name)}" style="width:38px; height:38px; border-radius:9px; background:rgba(255,255,255,0.14); border:1px solid rgba(255,255,255,0.25); display:flex; align-items:center; justify-content:center; padding:4px;">
+                  <img src="${ic.src}" alt="${escapeHtml(ic.name)}" style="width:28px; height:28px; object-fit:contain;" />
+                </div>
+              `).join('')}
+            </div>
+          ` : ''}
+        </div>
+
         <div style="display:flex; justify-content:flex-end; margin-top:8px;">
           <button type="button" id="btn-next-step2" class="btn btn--emerald btn--lg">Next: Choose Adventure Map &rarr;</button>
         </div>
@@ -255,6 +305,64 @@ function renderStep1Details(body, root, ctx) {
   body.querySelector('#ls-media-url').addEventListener('input', (e) => {
     lesson.mediaUrl = e.target.value.trim();
     refreshMedia();
+  });
+
+  body.querySelector('#ls-cover-upload')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const asset = await processUploadedAssetFile(file, 800);
+      lesson.coverImage = asset.src;
+      ctx.toast('Uploaded custom lesson cover image!');
+      renderLessonStudio(root, ctx);
+    } catch (err) {
+      ctx.toast(err.message || 'Could not upload cover image.');
+    }
+  });
+
+  body.querySelector('#ls-cover-remove')?.addEventListener('click', () => {
+    lesson.coverImage = '';
+    renderLessonStudio(root, ctx);
+  });
+
+  body.querySelector('#ls-asset-upload')?.addEventListener('change', async (e) => {
+    const files = Array.from(e.target.files || []);
+    if (!files.length) return;
+    lesson.assets = Array.isArray(lesson.assets) ? lesson.assets : [];
+    let added = 0;
+    for (const file of files) {
+      try {
+        const asset = await processUploadedAssetFile(file, 960);
+        lesson.assets.unshift(asset);
+        added++;
+      } catch (err) {
+        ctx.toast(err.message || `Skipped ${file.name}`);
+      }
+    }
+    if (added > 0) {
+      ctx.toast(`Uploaded ${added} image asset${added > 1 ? 's' : ''} — ready to attach to questions!`);
+      renderLessonStudio(root, ctx);
+    }
+  });
+
+  body.querySelectorAll('[data-del-asset]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const idx = Number(btn.dataset.delAsset);
+      if (Array.isArray(lesson.assets)) lesson.assets.splice(idx, 1);
+      renderLessonStudio(root, ctx);
+    });
+  });
+
+  body.querySelector('#ls-icon-upload')?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      await processUploadedIconFile(file);
+      ctx.toast('Custom tile icon saved! Pick it in Step 3 under Color & Icon.');
+      renderLessonStudio(root, ctx);
+    } catch (err) {
+      ctx.toast(err.message || 'Could not upload custom icon.');
+    }
   });
 
   body.querySelector('#btn-next-step2').addEventListener('click', () => {
@@ -477,6 +585,31 @@ function renderStep3Questions(body, root, ctx) {
     card.querySelector('[data-q-explain]').addEventListener('input', (e) => { q.explanation = e.target.value; });
     card.querySelector('[data-q-points]').addEventListener('input', (e) => { q.points = Number(e.target.value) || 10; });
 
+    card.querySelector('[data-q-img-upload]')?.addEventListener('change', async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const asset = await processUploadedAssetFile(file, 960);
+        q.imageUrl = asset.src;
+        lesson.assets = Array.isArray(lesson.assets) ? lesson.assets : [];
+        if (!lesson.assets.some((a) => a.src === asset.src)) lesson.assets.unshift(asset);
+        ctx.toast('Attached image to question!');
+        renderStep3Questions(body, root, ctx);
+      } catch (err) {
+        ctx.toast(err.message || 'Could not upload question image.');
+      }
+    });
+
+    card.querySelector('[data-q-img-pick]')?.addEventListener('change', (e) => {
+      q.imageUrl = e.target.value || '';
+      renderStep3Questions(body, root, ctx);
+    });
+
+    card.querySelector('[data-q-img-clear]')?.addEventListener('click', () => {
+      q.imageUrl = '';
+      renderStep3Questions(body, root, ctx);
+    });
+
     card.querySelector('[data-q-action="dup"]')?.addEventListener('click', () => {
       const clone = structuredClone(q);
       clone.id = generateId('q');
@@ -547,6 +680,16 @@ function renderQuestionFormCard(q, qIdx, total) {
             <label class="field-label">Reference Sentence (Optional)</label>
             <input class="input" data-q-sentence value="${escapeHtml(q.sentence || '')}" placeholder="e.g., Although it rained, we played." />
           </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-top:10px; padding-top:10px; border-top:1px dashed rgba(94,48,17,0.2);">
+          <label class="btn btn--ivory btn--sm" style="cursor:pointer;">
+            + Upload Question Image / Asset
+            <input type="file" accept="image/*" data-q-img-upload hidden />
+          </label>
+          ${q.imageUrl ? `
+            <img src="${q.imageUrl}" alt="Question visual" style="height:44px; max-width:96px; object-fit:cover; border-radius:8px; border:2px solid #8A5226;" />
+            <button type="button" class="btn btn--danger btn--sm" data-q-img-clear>Remove Image</button>
+          ` : '<span class="helper-text">Optional: attach a diagram, comic panel, or picture prompt.</span>'}
         </div>
       </div>
 

@@ -395,25 +395,10 @@ def init_db() -> None:
                 ),
             )
 
-        count = conn.execute("SELECT COUNT(*) FROM lessons").fetchone()[0]
-        if count == 0:
-            for item in _seed_lessons():
-                conn.execute(
-                    """
-                    INSERT INTO lessons (id, owner_id, visibility, access_code, access_password, downloads, updated_at, payload_json)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-                    """,
-                    (
-                        item["id"],
-                        item["ownerId"],
-                        item["visibility"],
-                        item["accessCode"].upper(),
-                        item.get("accessPassword", ""),
-                        item.get("downloads", 0),
-                        item["updatedAt"],
-                        json.dumps(item),
-                    ),
-                )
+        # Remove legacy demo sample lessons so Lessons Corner stays clean by default
+        conn.execute(
+            "DELETE FROM lessons WHERE id IN ('seed_emerald_clauses', 'seed_forest_vocab', 'seed_frostpeak_private')"
+        )
         conn.commit()
 
 
