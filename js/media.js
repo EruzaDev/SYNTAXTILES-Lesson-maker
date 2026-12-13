@@ -43,18 +43,18 @@ export function parseMediaUrl(rawUrl, preferredType = 'auto') {
     };
   }
 
-  // 3. YouTube link:
-  //    https://www.youtube.com/watch?v=<ID> or https://youtu.be/<ID>
-  const ytMatch =
-    url.match(/(?:youtube\.com\/watch\?[^#]*v=|youtu\.be\/|youtube\.com\/embed\/)([a-zA-Z0-9_-]{11})/);
+  // 3. YouTube link (watch, youtu.be, shorts, embed, mobile):
+  const ytMatch = url.match(
+    /(?:(?:www\.|m\.)?youtube\.com\/(?:watch\?[^#]*v=|embed\/|shorts\/)|youtu\.be\/|youtube-nocookie\.com\/embed\/)([a-zA-Z0-9_-]{11})/
+  );
   if (ytMatch) {
     return {
       valid: true,
       kind: 'video',
       provider: 'YouTube',
-      embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}`,
+      embedUrl: `https://www.youtube.com/embed/${ytMatch[1]}?rel=0`,
       originalUrl: url,
-      label: 'YouTube Video Lesson'
+      label: 'YouTube Embedded Video'
     };
   }
 
@@ -137,10 +137,10 @@ export function renderMediaPlayerHTML(rawUrl, preferredType = 'auto', title = 'L
         class="media-iframe"
         src="${parsed.embedUrl}"
         title="${title.replace(/"/g, '&quot;')}"
-        allow="autoplay; fullscreen; picture-in-picture"
+        allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share; fullscreen"
         allowfullscreen
         loading="lazy"
-        referrerpolicy="no-referrer-when-downgrade">
+        referrerpolicy="strict-origin-when-cross-origin">
       </iframe>
     </div>
     <div class="media-meta-bar">

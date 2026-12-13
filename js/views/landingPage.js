@@ -22,18 +22,18 @@ const APP_SCREENS = [
     src: 'assets/screenshots/map.webp'
   },
   {
+    id: 'lessons',
+    label: 'Lessons Tab',
+    title: 'In-App Lessons Corner',
+    caption: 'Sync public teacher lessons or enter a secret class code & password right inside the app.',
+    src: 'assets/screenshots/lessons.webp'
+  },
+  {
     id: 'stage1',
     label: 'Stage 1',
     title: 'Stage 1: Identify Clauses',
     caption: 'Lift glossy 3D Independent & Dependent Clause tiles into recessed wooden slots.',
     src: 'assets/screenshots/stage1.webp'
-  },
-  {
-    id: 'stage2',
-    label: 'Stage 2',
-    title: 'Stage 2: Sentence Parts',
-    caption: 'Tag Subjects, Verbs, Objects, Complements, and Adverbials directly onto sentences.',
-    src: 'assets/screenshots/stage2.webp'
   },
   {
     id: 'results',
@@ -75,6 +75,9 @@ export function renderLandingPage(container, ctx) {
               <a class="btn btn--gold btn--lg" href="${ctx.apkUrl}" ${ctx.apkUrl.startsWith('http') ? 'target="_blank" rel="noopener noreferrer"' : 'download'}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
                 Download APK v1.0
+              </a>
+              <a class="btn btn--slate btn--lg" href="https://github.com/EruzaDev/SYNTAXTILES/releases/download/v1.0/SYNTAXTILES.exe" target="_blank" rel="noopener noreferrer">
+                Download Windows EXE
               </a>
               <button type="button" id="land-go-corner" class="btn btn--emerald btn--lg">
                 Explore Lessons Corner

@@ -49,12 +49,6 @@ export function renderAuthGate(container, ctx, redirectAfter = 'dashboard') {
               <div id="auth-error" style="color:var(--danger); font-size:13px; font-weight:700;"></div>
               <button type="submit" class="btn btn--emerald btn--lg" style="width:100%;">Sign In to My Dashboard</button>
             </form>
-
-            <div class="tray-box" style="margin-top:16px; font-size:12.5px; color:#CBD5E1;">
-              <strong style="color:#FFE88A;">Demo Teacher Account:</strong>
-              Email <code style="color:#FFFBF0; font-family:var(--font-mono);">elena@syntaxtiles.edu</code> &bull;
-              Password <code style="color:#FFFBF0; font-family:var(--font-mono);">teacher123</code>
-            </div>
             `
             : `
             <form id="auth-register-form" style="display:flex; flex-direction:column; gap:13px;">
