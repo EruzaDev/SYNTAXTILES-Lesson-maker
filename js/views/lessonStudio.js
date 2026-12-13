@@ -7,10 +7,13 @@ import { ADVENTURE_MAPS, getMapById } from '../maps.js';
 import { renderAdventureMap } from '../mapRenderer.js';
 import { renderMediaPlayerHTML } from '../media.js';
 import {
+  TILE_COLORS,
   TILE_ICONS,
-  TILE_TEXTURES,
   escapeHtml,
-  renderGameTileHTML
+  getCustomIcons,
+  processUploadedIconFile,
+  renderGameTileHTML,
+  resolveTileHex
 } from '../tiles.js';
 import {
   QUESTION_TYPES,
@@ -503,7 +506,7 @@ function renderStep3Questions(body, root, ctx) {
     });
 
     // Bind type-specific controls
-    bindQuestionTypeControls(card, q, () => renderStep3Questions(body, root, ctx));
+    bindQuestionTypeControls(card, q, () => renderStep3Questions(body, root, ctx), ctx);
   });
 }
 
@@ -512,16 +515,16 @@ function renderQuestionFormCard(q, qIdx, total) {
     <article class="question-form-card" data-q-card="${qIdx}">
       <div class="question-card-header">
         <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
-          <span class="pill pill--emerald" style="font-family:var(--font-mono);">Question ${qIdx + 1}</span>
-          <select class="select" style="width:auto; padding:6px 10px;" data-q-type aria-label="Question type">
+          <span class="pill pill--emerald" style="font-family:var(--font-mono); font-size:13px;">Question ${qIdx + 1}</span>
+          <select class="select" style="width:auto; padding:7px 12px; font-weight:700;" data-q-type aria-label="Question type">
             ${QUESTION_TYPES.map((qt) => `<option value="${qt.id}" ${q.type === qt.id ? 'selected' : ''}>${qt.label}</option>`).join('')}
           </select>
         </div>
 
-        <div style="display:flex; align-items:center; gap:6px;">
-          <label class="helper-text" style="display:inline-flex; align-items:center; gap:4px;">
-            Pts:
-            <input type="number" min="1" max="100" class="input input--mono" style="width:64px; padding:5px 8px;" data-q-points value="${q.points || 10}" />
+        <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+          <label class="helper-text" style="display:inline-flex; align-items:center; gap:5px; margin-right:4px;">
+            Points:
+            <input type="number" min="1" max="100" class="input input--mono" style="width:66px; padding:6px 8px;" data-q-points value="${q.points || 10}" />
           </label>
           <button type="button" class="btn btn--ivory btn--sm" data-q-action="up" ${qIdx === 0 ? 'disabled' : ''} title="Move up">&uarr;</button>
           <button type="button" class="btn btn--ivory btn--sm" data-q-action="down" ${qIdx === total - 1 ? 'disabled' : ''} title="Move down">&darr;</button>
@@ -530,50 +533,123 @@ function renderQuestionFormCard(q, qIdx, total) {
         </div>
       </div>
 
-      <div style="display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:12px;">
-        <div class="field-group">
-          <label class="field-label">Question Prompt</label>
-          <input class="input" data-q-prompt value="${escapeHtml(q.prompt)}" placeholder="Ask students a clear question..." />
+      <!-- SECTION 1: QUESTION PROMPT -->
+      <div class="q-section q-section--prompt">
+        <div class="q-section-title">
+          <h3><span class="q-step-dot q-step-dot--prompt">1</span> Question Prompt</h3>
         </div>
-        <div class="field-group">
-          <label class="field-label">Reference Sentence / Context (Optional)</label>
-          <input class="input" data-q-sentence value="${escapeHtml(q.sentence || '')}" placeholder="e.g., Although it rained, we played." />
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:14px;">
+          <div class="field-group">
+            <label class="field-label">Question / Instruction</label>
+            <input class="input" data-q-prompt value="${escapeHtml(q.prompt)}" placeholder="Ask students a clear question..." />
+          </div>
+          <div class="field-group">
+            <label class="field-label">Reference Sentence (Optional)</label>
+            <input class="input" data-q-sentence value="${escapeHtml(q.sentence || '')}" placeholder="e.g., Although it rained, we played." />
+          </div>
         </div>
       </div>
 
-      ${renderQuestionTypeEditor(q, qIdx)}
+      <!-- SECTION 2: ANSWERS & CUSTOM TILES -->
+      <div class="q-section q-section--answers">
+        ${renderQuestionTypeEditor(q, qIdx)}
+      </div>
 
-      <div class="field-group" style="margin-top:12px;">
-        <label class="field-label">Justification / Feedback Explanation (Shown after answering)</label>
-        <input class="input" data-q-explain value="${escapeHtml(q.explanation || '')}" placeholder="Explain why the answer is correct..." />
+      <!-- SECTION 3: JUSTIFICATION (Matches SYNTAXTILES Justification Stage) -->
+      <div class="q-section q-section--justification">
+        <div class="q-section-title">
+          <h3><span class="q-step-dot q-step-dot--justify">3</span> Justification &amp; Explanation</h3>
+          <span class="pill pill--gold">Shown after student answers</span>
+        </div>
+        <div class="field-group">
+          <label class="field-label">Why is the answer correct?</label>
+          <textarea class="textarea" style="min-height:62px;" data-q-explain placeholder="Write a clear explanation so students understand the grammar rule...">${escapeHtml(q.explanation || '')}</textarea>
+        </div>
       </div>
     </article>
   `;
 }
 
-function renderTileControlsInline(tile, prefix, extraRight = '') {
+function renderVisualTileRow(tile, prefix, { answerColHTML = '', deleteBtnHTML = '', isCorrectRow = false } = {}) {
+  const currentHex = resolveTileHex(tile.texture);
+  const customIcons = getCustomIcons();
+  const allIcons = [...TILE_ICONS, ...customIcons];
+
   return `
-    <div class="option-editor-row" data-tile-row="${prefix}">
-      <div class="tile-live-mini" data-tile-preview="${prefix}">
-        ${renderGameTileHTML({ text: tile.text, texture: tile.texture, icon: tile.icon, size: 'sm' })}
+    <div class="answer-row-card ${isCorrectRow ? 'is-correct-row' : ''}" data-tile-row="${prefix}">
+      <div class="answer-row-main">
+        <div style="display:flex; justify-content:center; cursor:pointer;" data-tile-toggle-style="${prefix}" title="Click to customize tile color & icon">
+          <div data-tile-preview="${prefix}">
+            ${renderGameTileHTML({ text: tile.text, texture: tile.texture, icon: tile.icon, size: 'sm' })}
+          </div>
+        </div>
+
+        <div class="field-group">
+          <input class="input" data-tile-text="${prefix}" value="${escapeHtml(tile.text)}" placeholder="Type text shown on tile..." aria-label="Tile text" />
+        </div>
+
+        <div>
+          <button type="button" class="btn btn--ivory btn--sm" style="width:100%;" data-tile-toggle-style="${prefix}">
+            Color &amp; Icon
+          </button>
+        </div>
+
+        <div>${answerColHTML}</div>
+
+        <div style="display:flex; justify-content:flex-end;">${deleteBtnHTML}</div>
       </div>
-      <div class="field-group">
-        <label class="field-label">Tile Text</label>
-        <input class="input" data-tile-text="${prefix}" value="${escapeHtml(tile.text)}" placeholder="Text on tile..." />
+
+      <div class="tile-style-drawer" data-tile-drawer="${prefix}">
+        <div>
+          <div class="field-label" style="margin-bottom:7px;">Tile Color (Pick a swatch or any custom color)</div>
+          <div class="color-swatch-row">
+            ${TILE_COLORS.map(
+              (c) => `
+              <button type="button"
+                      class="color-swatch-btn ${currentHex.toLowerCase() === c.hex.toLowerCase() ? 'is-selected' : ''}"
+                      style="background:${c.hex};"
+                      data-color-pick="${prefix}"
+                      data-color-val="${c.hex}"
+                      title="${escapeHtml(c.name)}"
+                      aria-label="${escapeHtml(c.name)}"></button>
+            `
+            ).join('')}
+            <label class="custom-color-label" title="Pick any custom color">
+              <input type="color" class="custom-color-input" data-color-custom="${prefix}" value="${currentHex}" />
+              Custom
+            </label>
+          </div>
+        </div>
+
+        <div>
+          <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:7px; flex-wrap:wrap;">
+            <span class="field-label">Top Icon (Select or upload your own)</span>
+            <label class="btn btn--gold btn--sm" style="cursor:pointer;">
+              + Upload Custom Icon
+              <input type="file" accept="image/*" hidden data-icon-upload="${prefix}" />
+            </label>
+          </div>
+          <div class="icon-picker-grid">
+            ${allIcons
+              .map((ic) => {
+                const isSelected = (tile.icon || 'none') === ic.id;
+                let inner = '<span style="font-size:11px; font-weight:700; color:#64748B;">None</span>';
+                if (ic.type === 'img') inner = `<img src="${ic.src}" alt="${escapeHtml(ic.name)}" />`;
+                else if (ic.type === 'svg') inner = ic.svg;
+                return `
+                  <button type="button"
+                          class="icon-pick-btn ${isSelected ? 'is-selected' : ''}"
+                          data-icon-pick="${prefix}"
+                          data-icon-val="${escapeHtml(ic.id)}"
+                          title="${escapeHtml(ic.name)}">
+                    ${inner}
+                  </button>
+                `;
+              })
+              .join('')}
+          </div>
+        </div>
       </div>
-      <div class="field-group">
-        <label class="field-label">Tile Texture</label>
-        <select class="select" data-tile-texture="${prefix}" style="min-width:130px;">
-          ${TILE_TEXTURES.map((t) => `<option value="${t.id}" ${tile.texture === t.id ? 'selected' : ''}>${t.name}</option>`).join('')}
-        </select>
-      </div>
-      <div class="field-group">
-        <label class="field-label">Top Icon</label>
-        <select class="select" data-tile-icon="${prefix}" style="min-width:130px;">
-          ${TILE_ICONS.map((ic) => `<option value="${ic.id}" ${tile.icon === ic.id ? 'selected' : ''}>${ic.name}</option>`).join('')}
-        </select>
-      </div>
-      ${extraRight}
     </div>
   `;
 }
@@ -582,48 +658,54 @@ function renderQuestionTypeEditor(q, qIdx) {
   if (q.type === 'multiple_choice') {
     const opts = q.options || [];
     return `
-      <div>
-        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-          <span class="field-label">Answer Choice Tiles (Select the correct tile)</span>
-          <button type="button" class="btn btn--ivory btn--sm" data-mc-add>+ Add Choice Tile</button>
-        </div>
-        ${opts
-          .map((opt, oIdx) =>
-            renderTileControlsInline(
-              opt,
-              `mc_${oIdx}`,
-              `
-              <label style="display:flex; align-items:center; gap:6px; font-weight:700; font-size:13px; color:var(--emerald); cursor:pointer;">
-                <input type="radio" name="mc_correct_${qIdx}" data-mc-correct="${oIdx}" ${opt.isCorrect ? 'checked' : ''} />
-                Correct
-              </label>
-              <button type="button" class="btn btn--danger btn--sm" data-mc-del="${oIdx}" title="Remove option">&times;</button>
-            `
-            )
-          )
-          .join('')}
+      <div class="q-section-title">
+        <h3><span class="q-step-dot q-step-dot--answers">2</span> Answer Choices &amp; Correct Key</h3>
+        <button type="button" class="btn btn--emerald btn--sm" data-mc-add>+ Add Choice Tile</button>
       </div>
+      <div class="answer-table-head">
+        <span>Tile Preview</span>
+        <span>Choice Text</span>
+        <span>Customize</span>
+        <span>Answer</span>
+        <span></span>
+      </div>
+      ${opts
+        .map((opt, oIdx) =>
+          renderVisualTileRow(opt, `mc_${oIdx}`, {
+            isCorrectRow: Boolean(opt.isCorrect),
+            answerColHTML: `
+              <button type="button" class="answer-toggle-pill ${opt.isCorrect ? 'is-correct' : ''}" data-mc-correct="${oIdx}">
+                ${opt.isCorrect ? '✓ Correct Answer' : 'Mark Answer'}
+              </button>
+            `,
+            deleteBtnHTML: `<button type="button" class="btn btn--danger btn--sm" data-mc-del="${oIdx}" title="Remove choice">&times;</button>`
+          })
+        )
+        .join('')}
     `;
   }
 
   if (q.type === 'identification') {
-    const showcase = q.showcaseTile || createEmptyTile({ text: 'Answer', texture: 'gold', icon: 'book' });
+    const showcase = q.showcaseTile || createEmptyTile({ text: 'Answer', texture: '#EAB308', icon: 'book' });
     q.showcaseTile = showcase;
     return `
-      <div style="display:flex; flex-direction:column; gap:10px;">
-        <div style="display:grid; grid-template-columns:1.2fr 1fr; gap:12px;">
-          <div class="field-group">
-            <label class="field-label">Accepted Answer(s) (comma-separated)</label>
-            <input class="input input--mono" data-id-answers value="${escapeHtml((q.correctAnswers || []).join(', '))}" placeholder="e.g., prepares, cooks" />
-          </div>
-          <div class="field-group">
-            <label class="field-label">Student Hint (Optional)</label>
-            <input class="input" data-id-hint value="${escapeHtml(q.hint || '')}" placeholder="Give a gentle clue..." />
-          </div>
-        </div>
-        <span class="field-label">Prompt Badge Tile (Shown above the answer box)</span>
-        ${renderTileControlsInline(showcase, 'id_showcase', '<span></span><span></span>')}
+      <div class="q-section-title">
+        <h3><span class="q-step-dot q-step-dot--answers">2</span> Correct Answer &amp; Prompt Tile</h3>
       </div>
+      <div style="display:grid; grid-template-columns:1.25fr 1fr; gap:14px; margin-bottom:14px;">
+        <div class="field-group">
+          <label class="field-label">Accepted Answer(s) — Comma-separated</label>
+          <input class="input input--mono" style="border-color:#22C55E; background:#F0FDF4;" data-id-answers value="${escapeHtml((q.correctAnswers || []).join(', '))}" placeholder="e.g., prepares, cooks" />
+        </div>
+        <div class="field-group">
+          <label class="field-label">Student Hint (Optional)</label>
+          <input class="input" data-id-hint value="${escapeHtml(q.hint || '')}" placeholder="Give a gentle clue..." />
+        </div>
+      </div>
+      <div class="field-label" style="margin-bottom:6px;">Prompt Badge Tile (Shown above the answer box)</div>
+      ${renderVisualTileRow(showcase, 'id_showcase', {
+        answerColHTML: '<span class="pill pill--emerald">Prompt Badge</span>'
+      })}
     `;
   }
 
@@ -631,82 +713,103 @@ function renderQuestionTypeEditor(q, qIdx) {
     const slots = q.slots || [];
     const tiles = q.tiles || [];
     return `
-      <div style="display:flex; flex-direction:column; gap:14px;">
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span class="field-label">Target Drop Slots (What students drop tiles onto)</span>
-            <button type="button" class="btn btn--ivory btn--sm" data-dd-add-slot>+ Add Slot</button>
-          </div>
-          ${slots
-            .map(
-              (sl, sIdx) => `
-            <div style="display:grid; grid-template-columns:1fr 1fr auto; gap:8px; margin-bottom:6px;">
-              <input class="input" data-dd-slot-label="${sIdx}" value="${escapeHtml(sl.label)}" placeholder="Phrase / Slot label (e.g., The archer)" />
-              <input class="input" data-dd-slot-expect="${sIdx}" value="${escapeHtml(sl.expectedTileText)}" placeholder="Expected Tile Text (e.g., Subject)" />
-              <button type="button" class="btn btn--danger btn--sm" data-dd-del-slot="${sIdx}">&times;</button>
-            </div>
-          `
-            )
-            .join('')}
-        </div>
-
-        <div>
-          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
-            <span class="field-label">Draggable Ceramic Tiles (Customize texture, text &amp; top icon)</span>
-            <button type="button" class="btn btn--ivory btn--sm" data-dd-add-tile>+ Add Draggable Tile</button>
-          </div>
-          ${tiles
-            .map((t, tIdx) =>
-              renderTileControlsInline(
-                t,
-                `dd_${tIdx}`,
-                `<span></span><button type="button" class="btn btn--danger btn--sm" data-dd-del-tile="${tIdx}">&times;</button>`
-              )
-            )
-            .join('')}
+      <div class="q-section-title">
+        <h3><span class="q-step-dot q-step-dot--answers">2</span> Drop Slots (Answer Key) &amp; Draggable Tiles</h3>
+        <div style="display:flex; gap:8px;">
+          <button type="button" class="btn btn--ivory btn--sm" data-dd-add-slot>+ Add Slot</button>
+          <button type="button" class="btn btn--emerald btn--sm" data-dd-add-tile>+ Add Tile</button>
         </div>
       </div>
+
+      <div style="margin-bottom:16px;">
+        <div style="display:grid; grid-template-columns:1fr 1fr 44px; gap:10px; padding:0 4px 6px; font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--muted-ink);">
+          <span>Slot / Phrase Label</span>
+          <span>Correct Answer Tile Text</span>
+          <span></span>
+        </div>
+        ${slots
+          .map(
+            (sl, sIdx) => `
+          <div style="display:grid; grid-template-columns:1fr 1fr 44px; gap:10px; margin-bottom:8px;">
+            <input class="input" data-dd-slot-label="${sIdx}" value="${escapeHtml(sl.label)}" placeholder="e.g., The archer" />
+            <input class="input" style="border-color:#22C55E; background:#F0FDF4;" data-dd-slot-expect="${sIdx}" value="${escapeHtml(sl.expectedTileText)}" placeholder="e.g., Subject" />
+            <button type="button" class="btn btn--danger btn--sm" data-dd-del-slot="${sIdx}">&times;</button>
+          </div>
+        `
+          )
+          .join('')}
+      </div>
+
+      <div class="answer-table-head">
+        <span>Tile Preview</span>
+        <span>Draggable Tile Text</span>
+        <span>Customize</span>
+        <span>Role</span>
+        <span></span>
+      </div>
+      ${tiles
+        .map((t, tIdx) =>
+          renderVisualTileRow(t, `dd_${tIdx}`, {
+            answerColHTML: `<span class="pill pill--slate">Tile #${tIdx + 1}</span>`,
+            deleteBtnHTML: `<button type="button" class="btn btn--danger btn--sm" data-dd-del-tile="${tIdx}">&times;</button>`
+          })
+        )
+        .join('')}
     `;
   }
 
   if (q.type === 'true_false') {
-    q.trueTile = q.trueTile || createEmptyTile({ text: 'TRUE', texture: 'emerald', icon: 'star_gold' });
-    q.falseTile = q.falseTile || createEmptyTile({ text: 'FALSE', texture: 'pink', icon: 'none' });
+    q.trueTile = q.trueTile || createEmptyTile({ text: 'TRUE', texture: '#15803D', icon: 'star_gold' });
+    q.falseTile = q.falseTile || createEmptyTile({ text: 'FALSE', texture: '#DB2777', icon: 'none' });
     return `
-      <div>
-        <div style="display:flex; gap:16px; align-items:center; margin-bottom:10px;">
-          <span class="field-label">Correct Answer:</span>
-          <label style="font-weight:700; cursor:pointer;"><input type="radio" name="tf_${qIdx}" data-tf-val="true" ${q.correctBool ? 'checked' : ''} /> True</label>
-          <label style="font-weight:700; cursor:pointer;"><input type="radio" name="tf_${qIdx}" data-tf-val="false" ${!q.correctBool ? 'checked' : ''} /> False</label>
-        </div>
-        ${renderTileControlsInline(q.trueTile, 'tf_true', '<span class="pill pill--emerald">True Tile</span><span></span>')}
-        ${renderTileControlsInline(q.falseTile, 'tf_false', '<span class="pill pill--danger">False Tile</span><span></span>')}
+      <div class="q-section-title">
+        <h3><span class="q-step-dot q-step-dot--answers">2</span> True / False Tiles &amp; Answer Key</h3>
       </div>
+      <div class="answer-table-head">
+        <span>Tile Preview</span>
+        <span>Button Text</span>
+        <span>Customize</span>
+        <span>Answer</span>
+        <span></span>
+      </div>
+      ${renderVisualTileRow(q.trueTile, 'tf_true', {
+        isCorrectRow: Boolean(q.correctBool),
+        answerColHTML: `<button type="button" class="answer-toggle-pill ${q.correctBool ? 'is-correct' : ''}" data-tf-val="true">${q.correctBool ? '✓ Correct Answer' : 'Mark Answer'}</button>`
+      })}
+      ${renderVisualTileRow(q.falseTile, 'tf_false', {
+        isCorrectRow: !q.correctBool,
+        answerColHTML: `<button type="button" class="answer-toggle-pill ${!q.correctBool ? 'is-correct' : ''}" data-tf-val="false">${!q.correctBool ? '✓ Correct Answer' : 'Mark Answer'}</button>`
+      })}
     `;
   }
 
   // tile_order
   const tiles = q.tiles || [];
   return `
-    <div>
-      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
-        <span class="field-label">Tiles in Correct Order (Students see them shuffled and arrange them)</span>
-        <button type="button" class="btn btn--ivory btn--sm" data-to-add>+ Add Tile</button>
-      </div>
-      ${tiles
-        .map((t, tIdx) =>
-          renderTileControlsInline(
-            t,
-            `to_${tIdx}`,
-            `<span class="pill pill--slate">#${tIdx + 1}</span><button type="button" class="btn btn--danger btn--sm" data-to-del="${tIdx}">&times;</button>`
-          )
-        )
-        .join('')}
+    <div class="q-section-title">
+      <h3><span class="q-step-dot q-step-dot--answers">2</span> Correct Tile Order (Students see them shuffled)</h3>
+      <button type="button" class="btn btn--emerald btn--sm" data-to-add>+ Add Tile</button>
     </div>
+    <div class="answer-table-head">
+      <span>Tile Preview</span>
+      <span>Tile Text</span>
+      <span>Customize</span>
+      <span>Answer Order</span>
+      <span></span>
+    </div>
+    ${tiles
+      .map((t, tIdx) =>
+        renderVisualTileRow(t, `to_${tIdx}`, {
+          isCorrectRow: true,
+          answerColHTML: `<span class="pill pill--emerald" style="font-family:var(--font-mono);">Position #${tIdx + 1}</span>`,
+          deleteBtnHTML: `<button type="button" class="btn btn--danger btn--sm" data-to-del="${tIdx}">&times;</button>`
+        })
+      )
+      .join('')}
   `;
 }
 
-function bindTileEditorRow(card, prefix, tileObj) {
+function bindTileEditorRow(card, prefix, tileObj, rerender, ctx) {
   const updatePreview = () => {
     const slot = card.querySelector(`[data-tile-preview="${prefix}"]`);
     if (slot) {
@@ -718,26 +821,66 @@ function bindTileEditorRow(card, prefix, tileObj) {
       });
     }
   };
+
+  card.querySelectorAll(`[data-tile-toggle-style="${prefix}"]`).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const drawer = card.querySelector(`[data-tile-drawer="${prefix}"]`);
+      if (drawer) drawer.classList.toggle('is-open');
+    });
+  });
+
   card.querySelector(`[data-tile-text="${prefix}"]`)?.addEventListener('input', (e) => {
     tileObj.text = e.target.value;
     updatePreview();
   });
-  card.querySelector(`[data-tile-texture="${prefix}"]`)?.addEventListener('change', (e) => {
+
+  card.querySelectorAll(`[data-color-pick="${prefix}"]`).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tileObj.texture = btn.dataset.colorVal;
+      card.querySelectorAll(`[data-color-pick="${prefix}"]`).forEach((b) => b.classList.remove('is-selected'));
+      btn.classList.add('is-selected');
+      const customInput = card.querySelector(`[data-color-custom="${prefix}"]`);
+      if (customInput) customInput.value = tileObj.texture;
+      updatePreview();
+    });
+  });
+
+  card.querySelector(`[data-color-custom="${prefix}"]`)?.addEventListener('input', (e) => {
     tileObj.texture = e.target.value;
+    card.querySelectorAll(`[data-color-pick="${prefix}"]`).forEach((b) => b.classList.remove('is-selected'));
     updatePreview();
   });
-  card.querySelector(`[data-tile-icon="${prefix}"]`)?.addEventListener('change', (e) => {
-    tileObj.icon = e.target.value;
-    updatePreview();
+
+  card.querySelectorAll(`[data-icon-pick="${prefix}"]`).forEach((btn) => {
+    btn.addEventListener('click', () => {
+      tileObj.icon = btn.dataset.iconVal;
+      card.querySelectorAll(`[data-icon-pick="${prefix}"]`).forEach((b) => b.classList.remove('is-selected'));
+      btn.classList.add('is-selected');
+      updatePreview();
+    });
+  });
+
+  card.querySelector(`[data-icon-upload="${prefix}"]`)?.addEventListener('change', async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const entry = await processUploadedIconFile(file);
+      tileObj.icon = entry.id;
+      ctx?.toast(`Uploaded custom icon "${entry.name}"!`);
+      rerender();
+    } catch (err) {
+      ctx?.toast(err.message || 'Could not upload icon.');
+    }
   });
 }
 
-function bindQuestionTypeControls(card, q, rerender) {
+function bindQuestionTypeControls(card, q, rerender, ctx) {
   if (q.type === 'multiple_choice') {
     (q.options || []).forEach((opt, i) => {
-      bindTileEditorRow(card, `mc_${i}`, opt);
-      card.querySelector(`[data-mc-correct="${i}"]`)?.addEventListener('change', () => {
+      bindTileEditorRow(card, `mc_${i}`, opt, rerender, ctx);
+      card.querySelector(`[data-mc-correct="${i}"]`)?.addEventListener('click', () => {
         q.options.forEach((o, idx) => { o.isCorrect = idx === i; });
+        rerender();
       });
       card.querySelector(`[data-mc-del="${i}"]`)?.addEventListener('click', () => {
         if (q.options.length <= 2) return;
@@ -747,7 +890,7 @@ function bindQuestionTypeControls(card, q, rerender) {
       });
     });
     card.querySelector('[data-mc-add]')?.addEventListener('click', () => {
-      const palette = ['blue', 'gold', 'purple', 'pink', 'teal', 'emerald'];
+      const palette = TILE_COLORS.map((c) => c.hex);
       q.options.push({
         id: generateId('opt'),
         text: `Option ${q.options.length + 1}`,
@@ -764,7 +907,7 @@ function bindQuestionTypeControls(card, q, rerender) {
     card.querySelector('[data-id-hint]')?.addEventListener('input', (e) => {
       q.hint = e.target.value;
     });
-    bindTileEditorRow(card, 'id_showcase', q.showcaseTile);
+    bindTileEditorRow(card, 'id_showcase', q.showcaseTile, rerender, ctx);
   } else if (q.type === 'drag_drop') {
     (q.slots || []).forEach((sl, i) => {
       card.querySelector(`[data-dd-slot-label="${i}"]`)?.addEventListener('input', (e) => { sl.label = e.target.value; });
@@ -780,7 +923,7 @@ function bindQuestionTypeControls(card, q, rerender) {
       rerender();
     });
     (q.tiles || []).forEach((t, i) => {
-      bindTileEditorRow(card, `dd_${i}`, t);
+      bindTileEditorRow(card, `dd_${i}`, t, rerender, ctx);
       card.querySelector(`[data-dd-del-tile="${i}"]`)?.addEventListener('click', () => {
         if (q.tiles.length <= 1) return;
         q.tiles.splice(i, 1);
@@ -788,19 +931,22 @@ function bindQuestionTypeControls(card, q, rerender) {
       });
     });
     card.querySelector('[data-dd-add-tile]')?.addEventListener('click', () => {
-      const palette = ['blue', 'gold', 'purple', 'pink', 'teal', 'emerald'];
+      const palette = TILE_COLORS.map((c) => c.hex);
       q.tiles.push(createEmptyTile({ text: `Tile ${q.tiles.length + 1}`, texture: palette[q.tiles.length % palette.length] }));
       rerender();
     });
   } else if (q.type === 'true_false') {
-    card.querySelectorAll('[data-tf-val]').forEach((rad) => {
-      rad.addEventListener('change', () => { q.correctBool = rad.dataset.tfVal === 'true'; });
+    card.querySelectorAll('[data-tf-val]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        q.correctBool = btn.dataset.tfVal === 'true';
+        rerender();
+      });
     });
-    bindTileEditorRow(card, 'tf_true', q.trueTile);
-    bindTileEditorRow(card, 'tf_false', q.falseTile);
+    bindTileEditorRow(card, 'tf_true', q.trueTile, rerender, ctx);
+    bindTileEditorRow(card, 'tf_false', q.falseTile, rerender, ctx);
   } else if (q.type === 'tile_order') {
     (q.tiles || []).forEach((t, i) => {
-      bindTileEditorRow(card, `to_${i}`, t);
+      bindTileEditorRow(card, `to_${i}`, t, rerender, ctx);
       card.querySelector(`[data-to-del="${i}"]`)?.addEventListener('click', () => {
         if (q.tiles.length <= 2) return;
         q.tiles.splice(i, 1);
@@ -808,7 +954,7 @@ function bindQuestionTypeControls(card, q, rerender) {
       });
     });
     card.querySelector('[data-to-add]')?.addEventListener('click', () => {
-      const palette = ['blue', 'gold', 'purple', 'pink', 'teal', 'emerald'];
+      const palette = TILE_COLORS.map((c) => c.hex);
       q.tiles.push(createEmptyTile({ text: `Part ${q.tiles.length + 1}`, texture: palette[q.tiles.length % palette.length] }));
       rerender();
     });
