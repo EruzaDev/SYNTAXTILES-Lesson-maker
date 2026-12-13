@@ -236,15 +236,18 @@ export function renderLandingPage(container, ctx) {
               Ready to Start Your Grammar Adventure?
             </h2>
             <p style="margin:0; color:#CBD5E1; font-size:14.5px;">
-              Download the v1.0 Android APK, try public lessons in Lessons Corner, or create a free teacher account to unlock Teacher Dashboard &amp; Lesson Studio.
+              Download SYNTAXTILES v1.1.2 for Android, Windows, or Linux, try public lessons in Lessons Corner, or create a free teacher account to unlock Teacher Dashboard &amp; Lesson Studio.
             </p>
           </div>
           <div class="hero-cta-row">
-            <a class="btn btn--gold btn--lg" href="${ctx.apkUrl}" ${ctx.apkUrl.startsWith('http') ? 'target="_blank" rel="noopener noreferrer"' : 'download'}>
-              Download APK v1.0
+            <a class="btn btn--gold btn--lg" href="https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES.apk" target="_blank" rel="noopener noreferrer">
+              Download APK v1.1.2
             </a>
-            <a class="btn btn--slate" href="https://github.com/EruzaDev/SYNTAXTILES" target="_blank" rel="noopener noreferrer">
-              SYNTAXTILES GitHub
+            <a class="btn btn--slate" href="https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES.exe" target="_blank" rel="noopener noreferrer">
+              Windows EXE
+            </a>
+            <a class="btn btn--slate" href="https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES-x86_64.AppImage" target="_blank" rel="noopener noreferrer">
+              Linux AppImage
             </a>
             <button type="button" id="land-bottom-teacher" class="btn btn--emerald">
               ${user ? 'Go to Teacher Dashboard' : 'Create Teacher Account'}
