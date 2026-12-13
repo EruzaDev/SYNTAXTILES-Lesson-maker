@@ -164,52 +164,40 @@ export function escapeHtml(str) {
 export function buildGlossyTileSVG(colorOrHex) {
   const uid = `stx_${++svgUidCounter}`;
   const base = resolveTileHex(colorOrHex);
-  const dark = darkenHex(base, 0.36);
+  const dark = darkenHex(base, 0.34);
   const deep = darkenHex(base, 0.50);
-  const light = lightenHex(base, 0.36);
-  const bright = lightenHex(base, 0.58);
+  const bright = lightenHex(base, 0.42);
 
   return `
     <svg class="game-tile-bg" viewBox="0 0 220 224" preserveAspectRatio="none" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
       <defs>
         <linearGradient id="${uid}_skirt" x1="0%" y1="0%" x2="100%" y2="0%">
-          <stop offset="0%" stop-color="${dark}" />
-          <stop offset="16%" stop-color="${light}" />
-          <stop offset="35%" stop-color="${base}" />
-          <stop offset="82%" stop-color="${dark}" />
+          <stop offset="0%" stop-color="${deep}" />
+          <stop offset="22%" stop-color="${base}" />
+          <stop offset="50%" stop-color="${dark}" />
+          <stop offset="82%" stop-color="${deep}" />
           <stop offset="100%" stop-color="${deep}" />
         </linearGradient>
-        <linearGradient id="${uid}_rim" x1="0%" y1="0%" x2="0%" y2="100%">
+        <linearGradient id="${uid}_body" x1="0%" y1="0%" x2="0%" y2="100%">
           <stop offset="0%" stop-color="${bright}" />
-          <stop offset="35%" stop-color="${base}" />
+          <stop offset="42%" stop-color="${base}" />
           <stop offset="100%" stop-color="${dark}" />
         </linearGradient>
-        <linearGradient id="${uid}_ivory" x1="0%" y1="0%" x2="0%" y2="100%">
-          <stop offset="0%" stop-color="#FFFDF8" />
-          <stop offset="55%" stop-color="#FBF3E4" />
-          <stop offset="88%" stop-color="#F2E4CC" />
-          <stop offset="100%" stop-color="#DFCEB0" />
-        </linearGradient>
-        <linearGradient id="${uid}_gloss" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.92" />
-          <stop offset="65%" stop-color="#FFFFFF" stop-opacity="0.22" />
-          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+        <linearGradient id="${uid}_shine" x1="0%" y1="0%" x2="0%" y2="100%">
+          <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.72" />
+          <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04" />
         </linearGradient>
       </defs>
-      <!-- 3D Lower Colored Bevel Skirt -->
-      <rect x="6" y="34" width="208" height="182" rx="46" fill="url(#${uid}_skirt)" stroke="${deep}" stroke-width="2" />
-      <!-- Subtle specular streak on lower left curve -->
-      <path d="M 14 156 Q 16 196 52 204" fill="none" stroke="${bright}" stroke-width="4" stroke-linecap="round" opacity="0.55" />
-      <!-- Upper Colored Ceramic Shell -->
-      <rect x="6" y="6" width="208" height="182" rx="44" fill="url(#${uid}_rim)" />
-      <!-- Warm Ivory Ceramic Cushion Face -->
-      <rect x="15" y="13" width="190" height="166" rx="36" fill="url(#${uid}_ivory)" stroke="#FFFFFF" stroke-opacity="0.7" stroke-width="2" />
-      <!-- Inner soft cushion bevel along bottom edge -->
-      <rect x="20" y="18" width="180" height="154" rx="31" fill="none" stroke="#CBB692" stroke-opacity="0.45" stroke-width="3" />
-      <!-- Iconic Top-Left Glossy Specular Crescent -->
-      <path d="M 30 62 C 30 34, 46 24, 84 23 C 62 32, 46 46, 36 74 C 31 74, 30 68, 30 62 Z" fill="url(#${uid}_gloss)" />
-      <!-- Subtle top rim shine -->
-      <rect x="46" y="17" width="128" height="7" rx="3.5" fill="#FFFFFF" opacity="0.55" />
+      <!-- 3D Lower Glossy Bevel Skirt -->
+      <rect x="8" y="34" width="204" height="182" rx="44" fill="url(#${uid}_skirt)" stroke="${deep}" stroke-width="3" />
+      <!-- Plump Glossy Colored Tile Body (matches IC / DC / IC+DC tiles!) -->
+      <rect x="8" y="8" width="204" height="186" rx="44" fill="url(#${uid}_body)" stroke="${bright}" stroke-width="4" />
+      <!-- Upper Gloss Reflection -->
+      <rect x="18" y="16" width="184" height="78" rx="34" fill="url(#${uid}_shine)" />
+      <!-- Iconic Top-Left Glossy Highlight Crescent -->
+      <path d="M 28 62 C 28 34, 44 24, 82 22 C 58 32, 42 46, 34 74 C 29 74, 28 68, 28 62 Z" fill="#FFFFFF" opacity="0.78" />
+      <!-- Subtle Inner Bottom Depth -->
+      <rect x="20" y="162" width="180" height="18" rx="9" fill="${deep}" opacity="0.28" />
     </svg>
   `;
 }
