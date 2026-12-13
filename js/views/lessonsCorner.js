@@ -4,7 +4,7 @@ import { ADVENTURE_MAPS, getMapById } from '../maps.js';
 import { escapeHtml } from '../tiles.js';
 import { getCurrentUser, listPublicLessons, triggerLessonDownload, unlockPrivateLesson } from '../store.js';
 
-const EXE_RELEASE_URL = 'https://github.com/EruzaDev/SYNTAXTILES/releases/download/v1.0/SYNTAXTILES.exe';
+const EXE_RELEASE_URL = 'https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES.exe';
 
 export async function renderLessonsCorner(container, ctx) {
   let publicLessons = [];
@@ -33,7 +33,7 @@ export async function renderLessonsCorner(container, ctx) {
             </p>
             <div class="hero-cta-row">
               <a class="btn btn--gold" href="${apkHref}" ${apkHref.startsWith('http') ? 'target="_blank" rel="noopener noreferrer"' : 'download'}>
-                Download APK v1.0
+                Download APK v1.1.0
               </a>
               <a class="btn btn--ivory" href="${EXE_RELEASE_URL}" target="_blank" rel="noopener noreferrer">
                 Download Windows EXE
