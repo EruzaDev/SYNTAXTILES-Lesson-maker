@@ -4,14 +4,14 @@
 const CUSTOM_ICONS_KEY = 'syntaxtiles_custom_icons_v1';
 
 export const TILE_COLORS = [
-  { id: 'blue', name: 'Ocean Blue', hex: '#2563EB' },
-  { id: 'gold', name: 'Sunburst Gold', hex: '#EAB308' },
-  { id: 'purple', name: 'Royal Violet', hex: '#9333EA' },
-  { id: 'pink', name: 'Berry Rose', hex: '#DB2777' },
-  { id: 'emerald', name: 'Emerald Green', hex: '#15803D' },
-  { id: 'teal', name: 'Lagoon Teal', hex: '#0D9488' },
-  { id: 'coral', name: 'Sunset Coral', hex: '#EA580C' },
-  { id: 'slate', name: 'Slate Steel', hex: '#334155' }
+  { id: 'blue', name: 'Ocean Blue', hex: '#2563EB', image: 'assets/tiles/tile_blue.png' },
+  { id: 'gold', name: 'Sunburst Gold', hex: '#EAB308', image: 'assets/tiles/tile_gold.png' },
+  { id: 'purple', name: 'Royal Violet', hex: '#9333EA', image: 'assets/tiles/tile_purple.png' },
+  { id: 'pink', name: 'Berry Rose', hex: '#DB2777', image: 'assets/tiles/tile_pink.png' },
+  { id: 'emerald', name: 'Emerald Green', hex: '#15803D', image: 'assets/tiles/tile_emerald.png' },
+  { id: 'teal', name: 'Lagoon Teal', hex: '#0D9488', image: 'assets/tiles/tile_teal.png' },
+  { id: 'coral', name: 'Sunset Coral', hex: '#EA580C', image: 'assets/tiles/tile_gold.png', filter: 'hue-rotate(-22deg) saturate(1.25)' },
+  { id: 'slate', name: 'Slate Steel', hex: '#334155', image: 'assets/tiles/tile_blue.png', filter: 'saturate(0.18) brightness(0.92)' }
 ];
 
 // Backward-compatible alias
@@ -158,8 +158,44 @@ export function escapeHtml(str) {
     .replace(/'/g, '&#39;');
 }
 
+function hexToHueSat(hex) {
+  const clean = resolveTileHex(hex).replace('#', '');
+  const r = parseInt(clean.slice(0, 2), 16) / 255;
+  const g = parseInt(clean.slice(2, 4), 16) / 255;
+  const b = parseInt(clean.slice(4, 6), 16) / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const d = max - min;
+  let h = 0;
+  if (d !== 0) {
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h = Math.round(h * 60);
+    if (h < 0) h += 360;
+  }
+  const s = max === 0 ? 0 : d / max;
+  return { h, s };
+}
+
+function resolveTileSprite(texture) {
+  const raw = String(texture || 'blue').trim().toLowerCase();
+  const byId = TILE_COLORS.find((c) => c.id === raw || c.hex.toLowerCase() === raw);
+  if (byId) {
+    return { image: byId.image, filter: byId.filter || '' };
+  }
+  // Custom hex color: hue-rotate the authentic glossy blue 3D PNG tile (base hue ~220deg)
+  const { h, s } = hexToHueSat(raw);
+  const rot = Math.round(h - 220);
+  const sat = s < 0.2 ? 0.2 : Math.min(1.4, Math.max(0.75, s * 1.15));
+  return {
+    image: 'assets/tiles/tile_blue.png',
+    filter: `hue-rotate(${rot}deg) saturate(${sat.toFixed(2)})`
+  };
+}
+
 /**
- * Renders a glossy 3D ceramic SYNTAXTILES tile tinted to ANY selected hex color,
+ * Renders the authentic glossy 3D PNG ceramic SYNTAXTILES tile tinted to the selected color,
  * with custom text and optional built-in or uploaded top icon badge.
  */
 export function renderGameTileHTML({
@@ -173,7 +209,7 @@ export function renderGameTileHTML({
 }) {
   const hex = resolveTileHex(texture);
   const bevel = darkenHex(hex, 0.34);
-  const rimLight = lightenHex(hex, 0.28);
+  const sprite = resolveTileSprite(texture);
   const ico = getTileIcon(icon);
   const hasIcon = ico && ico.type !== 'none';
 
@@ -188,12 +224,10 @@ export function renderGameTileHTML({
 
   return `
     <div class="game-tile game-tile--${size} ${hasIcon ? 'game-tile--has-icon' : ''} ${extraClass}"
-         style="--tile-accent:${hex}; --tile-bevel:${bevel}; --tile-rim-light:${rimLight};"
+         style="--tile-accent:${hex}; --tile-bevel:${bevel};"
          ${draggable ? 'draggable="true"' : ''}
          ${dataAttrs}>
-      <span class="game-tile-ceramic" aria-hidden="true">
-        <span class="game-tile-face"></span>
-      </span>
+      <img class="game-tile-bg" src="${sprite.image}" ${sprite.filter ? `style="filter:${sprite.filter} drop-shadow(0 6px 8px rgba(0,0,0,0.28));"` : ''} alt="" aria-hidden="true" />
       ${iconHTML}
       <span class="game-tile-label">${escapeHtml(text || 'Tile')}</span>
     </div>
