@@ -54,6 +54,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html, body {
   margin: 0;
   padding: 0;
@@ -390,6 +394,321 @@ button {
   padding: 16px;
   color: #F8FAFC;
   box-shadow: inset 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+/* ==========================================================================
+   App-Like Landing Page (Phone Mockups, Screenshots, 6 Worlds, Feature Bento)
+   ========================================================================== */
+
+.landing-hero-body {
+  padding: 28px 30px;
+}
+
+.landing-hero-grid {
+  display: grid;
+  grid-template-columns: 1.2fr 0.85fr;
+  gap: 32px;
+  align-items: center;
+}
+
+.landing-floating-tiles {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.landing-title {
+  font-family: var(--font-display);
+  font-size: clamp(36px, 5vw, 54px);
+  line-height: 1.03;
+  margin: 0 0 12px;
+  color: #16331F;
+  letter-spacing: 0.5px;
+}
+
+.landing-lead {
+  margin: 0;
+  font-size: 16px;
+  line-height: 1.62;
+  color: var(--muted-ink);
+  max-width: 54ch;
+}
+
+.landing-quick-facts {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+  margin-top: 24px;
+  padding-top: 18px;
+  border-top: 2px dashed var(--tile-bevel);
+}
+
+.quick-fact {
+  background: var(--tile-ivory);
+  border: 1.5px solid var(--tile-bevel);
+  border-bottom: 4px solid var(--tile-bevel);
+  border-radius: 13px;
+  padding: 10px 8px;
+  text-align: center;
+}
+
+.quick-fact strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 22px;
+  color: var(--emerald);
+  line-height: 1.1;
+}
+
+.quick-fact span {
+  display: block;
+  font-size: 11.5px;
+  color: var(--muted-ink);
+}
+
+/* Realistic Android Phone Mockup */
+.landing-phone-stage {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.phone-device {
+  position: relative;
+  width: 268px;
+  padding: 11px;
+  border-radius: 36px;
+  background: linear-gradient(145deg, #273445 0%, #0F172A 100%);
+  border: 3px solid #475569;
+  box-shadow:
+    0 22px 44px rgba(0, 0, 0, 0.38),
+    0 0 0 2px rgba(245, 158, 11, 0.35);
+}
+
+.phone-notch {
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 72px;
+  height: 14px;
+  border-radius: 999px;
+  background: #0F172A;
+  z-index: 3;
+}
+
+.phone-screen {
+  border-radius: 26px;
+  overflow: hidden;
+  background: #0B1220;
+  aspect-ratio: 390 / 844;
+}
+
+.phone-screen img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.phone-caption-box {
+  text-align: center;
+  max-width: 300px;
+}
+
+.phone-caption-box strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 19px;
+  color: var(--parchment-ink);
+}
+
+.phone-caption-box span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted-ink);
+}
+
+.phone-switcher {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+}
+
+.phone-switch-pill {
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1.5px solid var(--tile-bevel);
+  background: var(--tile-ivory);
+  color: var(--parchment-ink);
+  font-family: var(--font-display);
+  font-size: 14px;
+  transition: all 130ms ease;
+}
+
+.phone-switch-pill.is-active {
+  background: var(--emerald);
+  border-color: #004724;
+  color: #FFFFFF;
+}
+
+.landing-section-head {
+  text-align: center;
+  margin-bottom: 22px;
+}
+
+/* 4-Column App Screenshots Strip */
+.screenshots-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 18px;
+}
+
+.screenshot-card {
+  margin: 0;
+  background: var(--tile-ivory);
+  border: 2px solid var(--tile-bevel);
+  border-bottom: 5px solid var(--tile-bevel);
+  border-radius: 18px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.mini-phone {
+  width: 100%;
+  max-width: 190px;
+  padding: 7px;
+  border-radius: 24px;
+  background: #141F2B;
+  border: 2px solid #475569;
+  box-shadow: 0 10px 20px rgba(0, 0, 0, 0.22);
+}
+
+.mini-phone img {
+  width: 100%;
+  border-radius: 18px;
+  aspect-ratio: 390 / 844;
+  object-fit: cover;
+}
+
+.screenshot-card figcaption strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 19px;
+  color: var(--parchment-ink);
+  margin-bottom: 3px;
+}
+
+.screenshot-card figcaption span {
+  display: block;
+  font-size: 12.5px;
+  color: var(--muted-ink);
+}
+
+/* 6 Worlds Showcase Grid */
+.worlds-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 16px;
+}
+
+.world-showcase-card {
+  background: var(--tile-ivory);
+  border: 2px solid var(--tile-bevel);
+  border-bottom: 5px solid var(--tile-bevel);
+  border-radius: 18px;
+  overflow: hidden;
+  transition: transform 140ms var(--ease-lift);
+}
+
+.world-showcase-card:hover {
+  transform: translateY(-3px);
+}
+
+.world-showcase-img {
+  position: relative;
+  height: 132px;
+  overflow: hidden;
+}
+
+.world-showcase-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 78%;
+}
+
+.world-showcase-badge {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+}
+
+.world-showcase-body {
+  padding: 12px 14px 14px;
+}
+
+.world-showcase-body h3 {
+  margin: 0 0 3px;
+  font-family: var(--font-display);
+  font-size: 21px;
+  color: var(--parchment-ink);
+}
+
+.world-showcase-body p {
+  margin: 0;
+  font-size: 13px;
+  color: var(--muted-ink);
+}
+
+/* Feature Bento */
+.features-bento {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.feature-tile-card {
+  background: var(--tile-ivory);
+  border: 2px solid var(--tile-bevel);
+  border-bottom: 5px solid var(--tile-bevel);
+  border-radius: 18px;
+  padding: 18px 16px;
+}
+
+.feature-icon-art {
+  width: 46px;
+  height: 46px;
+  object-fit: contain;
+  margin-bottom: 10px;
+}
+
+.feature-tile-card h3 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 20px;
+  color: var(--parchment-ink);
+}
+
+.feature-tile-card p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted-ink);
+}
+
+.landing-bottom-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+  flex-wrap: wrap;
+  padding: 22px 24px;
 }
 
 /* ==========================================================================
@@ -1728,10 +2047,18 @@ button {
    ========================================================================== */
 
 @media (max-width: 1080px) {
+  .landing-hero-grid,
   .hero-grid,
   .studio-grid-2,
   .player-grid {
     grid-template-columns: 1fr;
+  }
+  .screenshots-strip,
+  .features-bento {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .worlds-grid {
+    grid-template-columns: repeat(2, 1fr);
   }
   .stats-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -1745,6 +2072,14 @@ button {
 }
 
 @media (max-width: 680px) {
+  .screenshots-strip,
+  .features-bento,
+  .worlds-grid {
+    grid-template-columns: 1fr;
+  }
+  .landing-quick-facts {
+    grid-template-columns: repeat(2, 1fr);
+  }
   .header-inner {
     padding: 10px 14px;
   }
