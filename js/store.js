@@ -4,9 +4,13 @@
 import { computeMapPath } from './maps.js';
 
 const STORAGE_KEY = 'syntaxtiles_lessons_v1';
-const TEACHER_KEY = 'syntaxtiles_teacher_profile_v1';
+const USERS_KEY = 'syntaxtiles_users_v1';
+const SESSION_KEY = 'syntaxtiles_session_v1';
+const DEMO_TEACHER_ID = 'teacher_demo_elena';
 
 let apiAvailable = false;
+let currentUser = null;
+let authToken = null;
 
 export const QUESTION_TYPES = [
   { id: 'multiple_choice', label: 'Multiple Choice', desc: 'Students pick the right option tile(s)' },
@@ -123,15 +127,17 @@ export function createEmptyLevel(number) {
   };
 }
 
-export function createEmptyLesson(teacherName = 'Ms. Elena Reyes') {
+export function createEmptyLesson(teacherName = '') {
+  const user = getCurrentUser();
   const levels = [];
   for (let i = 1; i <= 6; i++) levels.push(createEmptyLevel(i));
   return {
     id: generateId('lesson'),
+    ownerId: user?.id || '',
     title: 'Untitled Curated Lesson',
     subject: 'Grade 7 English — Sentence Structure',
     gradeLevel: 'Grade 7',
-    teacherName,
+    teacherName: teacherName || user?.name || 'Teacher',
     description: 'Interactive tile adventure lesson crafted for SYNTAXTILES.',
     visibility: 'public', // 'public' | 'private'
     accessCode: generateLessonCode(),
@@ -395,6 +401,46 @@ function buildSeedLessons() {
   ];
 }
 
+function seedLocalUsers() {
+  return [
+    {
+      id: DEMO_TEACHER_ID,
+      email: 'elena@syntaxtiles.edu',
+      name: 'Ms. Elena Reyes',
+      school: 'Emerald Meadows National High School',
+      password: 'teacher123',
+      createdAt: '2026-12-10T08:00:00.000Z'
+    }
+  ];
+}
+
+function readLocalUsers() {
+  try {
+    const raw = localStorage.getItem(USERS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalUsers(users) {
+  localStorage.setItem(USERS_KEY, JSON.stringify(users));
+}
+
+function authHeaders(extra = {}) {
+  return authToken ? { ...extra, Authorization: `Bearer ${authToken}` } : { ...extra };
+}
+
+function persistSession(token, user) {
+  authToken = token;
+  currentUser = user;
+  if (token && user) {
+    localStorage.setItem(SESSION_KEY, JSON.stringify({ token, user }));
+  } else {
+    localStorage.removeItem(SESSION_KEY);
+  }
+}
+
 export async function initStore() {
   try {
     const res = await fetch('/api/health', { method: 'GET' });
@@ -406,26 +452,179 @@ export async function initStore() {
   }
 
   // Ensure local seed data exists for offline/static fallback
-  if (!localStorage.getItem(STORAGE_KEY)) {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(buildSeedLessons()));
+  if (!localStorage.getItem(USERS_KEY)) {
+    writeLocalUsers(seedLocalUsers());
   }
-  return { apiAvailable };
+  if (!localStorage.getItem(STORAGE_KEY)) {
+    const seeded = buildSeedLessons().map((l) => ({ ...l, ownerId: DEMO_TEACHER_ID }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(seeded));
+  }
+
+  // Restore saved session if present
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (raw) {
+      const saved = JSON.parse(raw);
+      authToken = saved.token || null;
+      currentUser = saved.user || null;
+      if (apiAvailable && authToken) {
+        const me = await fetch('/api/auth/me', { headers: authHeaders() });
+        if (me.ok) {
+          const data = await me.json();
+          persistSession(authToken, data.user);
+        } else {
+          persistSession(null, null);
+        }
+      }
+    }
+  } catch {
+    persistSession(null, null);
+  }
+
+  return { apiAvailable, user: currentUser };
 }
 
 export function isApiConnected() {
   return apiAvailable;
 }
 
-export function getTeacherProfile() {
-  try {
-    const raw = localStorage.getItem(TEACHER_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {}
-  return { name: 'Ms. Elena Reyes', school: 'Emerald Meadows National High School' };
+export function getCurrentUser() {
+  return currentUser;
 }
 
-export function saveTeacherProfile(profile) {
-  localStorage.setItem(TEACHER_KEY, JSON.stringify(profile));
+export function getTeacherProfile() {
+  if (currentUser) return currentUser;
+  return { id: '', name: 'Teacher', school: '', email: '' };
+}
+
+export async function registerAccount({ name, email, password, school = '' }) {
+  const cleanEmail = (email || '').trim().toLowerCase();
+  const cleanName = (name || '').trim();
+  const cleanSchool = (school || '').trim();
+
+  if (apiAvailable) {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: cleanName, email: cleanEmail, password, school: cleanSchool })
+    });
+    const data = await res.json();
+    if (!res.ok) return { ok: false, error: data.detail || 'Could not create account.' };
+    persistSession(data.token, data.user);
+    return { ok: true, user: data.user };
+  }
+
+  if (!cleanName || !cleanEmail.includes('@')) {
+    return { ok: false, error: 'Enter a valid name and email address.' };
+  }
+  if ((password || '').length < 6) {
+    return { ok: false, error: 'Password must be at least 6 characters.' };
+  }
+  const users = readLocalUsers();
+  if (users.some((u) => u.email === cleanEmail)) {
+    return { ok: false, error: 'An account with this email already exists.' };
+  }
+  const user = {
+    id: generateId('teacher'),
+    email: cleanEmail,
+    name: cleanName,
+    school: cleanSchool,
+    password,
+    createdAt: new Date().toISOString()
+  };
+  users.push(user);
+  writeLocalUsers(users);
+  const publicUser = { id: user.id, email: user.email, name: user.name, school: user.school, createdAt: user.createdAt };
+  persistSession(`local_${user.id}`, publicUser);
+  return { ok: true, user: publicUser };
+}
+
+export async function loginAccount({ email, password }) {
+  const cleanEmail = (email || '').trim().toLowerCase();
+
+  if (apiAvailable) {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: cleanEmail, password })
+    });
+    const data = await res.json();
+    if (!res.ok) return { ok: false, error: data.detail || 'Invalid email or password.' };
+    persistSession(data.token, data.user);
+    return { ok: true, user: data.user };
+  }
+
+  const users = readLocalUsers();
+  const found = users.find((u) => u.email === cleanEmail && u.password === password);
+  if (!found) {
+    return { ok: false, error: 'Invalid email or password.' };
+  }
+  const publicUser = { id: found.id, email: found.email, name: found.name, school: found.school, createdAt: found.createdAt };
+  persistSession(`local_${found.id}`, publicUser);
+  return { ok: true, user: publicUser };
+}
+
+export async function logoutAccount() {
+  if (apiAvailable && authToken) {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST', headers: authHeaders() });
+    } catch {}
+  }
+  persistSession(null, null);
+}
+
+export async function updateAccountProfile({ name, school = '' }) {
+  if (!currentUser) return { ok: false, error: 'Not signed in.' };
+
+  if (apiAvailable) {
+    const res = await fetch('/api/auth/profile', {
+      method: 'PUT',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ name, school })
+    });
+    const data = await res.json();
+    if (!res.ok) return { ok: false, error: data.detail || 'Update failed.' };
+    persistSession(authToken, data.user);
+    return { ok: true, user: data.user };
+  }
+
+  const users = readLocalUsers();
+  const found = users.find((u) => u.id === currentUser.id);
+  if (found) {
+    found.name = name.trim();
+    found.school = school.trim();
+    writeLocalUsers(users);
+  }
+  const updated = { ...currentUser, name: name.trim(), school: school.trim() };
+  persistSession(authToken, updated);
+  return { ok: true, user: updated };
+}
+
+export async function changeAccountPassword({ currentPassword, newPassword }) {
+  if (!currentUser) return { ok: false, error: 'Not signed in.' };
+
+  if (apiAvailable) {
+    const res = await fetch('/api/auth/password', {
+      method: 'PUT',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ currentPassword, newPassword })
+    });
+    const data = await res.json();
+    if (!res.ok) return { ok: false, error: data.detail || 'Could not change password.' };
+    return { ok: true };
+  }
+
+  const users = readLocalUsers();
+  const found = users.find((u) => u.id === currentUser.id);
+  if (!found || found.password !== currentPassword) {
+    return { ok: false, error: 'Current password is incorrect.' };
+  }
+  if ((newPassword || '').length < 6) {
+    return { ok: false, error: 'New password must be at least 6 characters.' };
+  }
+  found.password = newPassword;
+  writeLocalUsers(users);
+  return { ok: true };
 }
 
 function readLocalLessons() {
@@ -441,14 +640,15 @@ function writeLocalLessons(lessons) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(lessons));
 }
 
-export async function listAllLessons() {
+export async function listMyLessons() {
+  if (!currentUser) return [];
   if (apiAvailable) {
     try {
-      const res = await fetch('/api/lessons?scope=teacher');
+      const res = await fetch('/api/lessons?scope=mine', { headers: authHeaders() });
       if (res.ok) return await res.json();
     } catch {}
   }
-  return readLocalLessons();
+  return readLocalLessons().filter((l) => (l.ownerId || DEMO_TEACHER_ID) === currentUser.id);
 }
 
 export async function listPublicLessons() {
@@ -491,20 +691,25 @@ export async function unlockPrivateLesson(code, password) {
 }
 
 export async function saveLesson(lesson) {
+  if (!currentUser) {
+    throw new Error('Please sign in to save lessons.');
+  }
   const prepared = structuredClone(lesson);
+  prepared.ownerId = currentUser.id;
+  if (!prepared.teacherName) prepared.teacherName = currentUser.name;
   prepared.updatedAt = new Date().toISOString();
   prepared.accessCode = (prepared.accessCode || generateLessonCode()).trim().toUpperCase();
   syncLessonLevels(prepared, prepared.levelCount);
 
   if (apiAvailable) {
-    try {
-      const res = await fetch(`/api/lessons/${encodeURIComponent(prepared.id)}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(prepared)
-      });
-      if (res.ok) return await res.json();
-    } catch {}
+    const res = await fetch(`/api/lessons/${encodeURIComponent(prepared.id)}`, {
+      method: 'PUT',
+      headers: authHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify(prepared)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Could not save lesson.');
+    return data;
   }
 
   const all = readLocalLessons();
@@ -516,13 +721,16 @@ export async function saveLesson(lesson) {
 }
 
 export async function deleteLesson(lessonId) {
+  if (!currentUser) return false;
   if (apiAvailable) {
-    try {
-      const res = await fetch(`/api/lessons/${encodeURIComponent(lessonId)}`, { method: 'DELETE' });
-      if (res.ok) return true;
-    } catch {}
+    const res = await fetch(`/api/lessons/${encodeURIComponent(lessonId)}`, {
+      method: 'DELETE',
+      headers: authHeaders()
+    });
+    if (res.ok) return true;
+    return false;
   }
-  const all = readLocalLessons().filter((l) => l.id !== lessonId);
+  const all = readLocalLessons().filter((l) => !(l.id === lessonId && (l.ownerId || DEMO_TEACHER_ID) === currentUser.id));
   writeLocalLessons(all);
   return true;
 }

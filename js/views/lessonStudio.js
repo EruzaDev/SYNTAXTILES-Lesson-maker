@@ -83,9 +83,13 @@ export function renderLessonStudio(container, ctx) {
       renderLessonStudio(container, ctx);
       return;
     }
-    const saved = await saveLesson(lesson);
-    ctx.draftLesson = structuredClone(saved);
-    ctx.toast(`Saved "${saved.title}"!`);
+    try {
+      const saved = await saveLesson(lesson);
+      ctx.draftLesson = structuredClone(saved);
+      ctx.toast(`Saved "${saved.title}" to your account!`);
+    } catch (err) {
+      ctx.toast(err.message || 'Could not save lesson.');
+    }
   });
 
   container.querySelector('#studio-preview-btn').addEventListener('click', async () => {

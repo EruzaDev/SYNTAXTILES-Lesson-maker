@@ -1,19 +1,26 @@
 """SYNTAXTILES Lesson Maker — FastAPI + SQLite Server (Render-ready).
 
-Serves both the static 2.5D web studio and the shared REST API for public/private
-curated lessons, secret code + password unlocking, download tracking, and APK delivery.
+Serves both the static 2.5D web studio and the shared REST API with:
+- Teacher account registration, login, logout, profile updates & password change
+- PBKDF2-HMAC-SHA256 salted password hashing + bearer session tokens
+- Account-scoped lessons (only the owning teacher can view/edit/delete in Teacher Dashboard)
+- Public Lessons Corner & private lesson code + password unlock
+- APK download delivery
 """
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 import json
 import os
+import secrets
 import sqlite3
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -29,7 +36,11 @@ GITHUB_RELEASES_APK = os.environ.get(
     "https://github.com/EruzaDev/SYNTAXTILES/releases/latest",
 )
 
-app = FastAPI(title="SYNTAXTILES Lesson Maker API", version="1.0.0")
+DEMO_TEACHER_ID = "teacher_demo_elena"
+DEMO_TEACHER_EMAIL = "elena@syntaxtiles.edu"
+DEMO_TEACHER_PASS = "teacher123"
+
+app = FastAPI(title="SYNTAXTILES Lesson Maker API", version="1.1.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -45,10 +56,36 @@ def _connect() -> sqlite3.Connection:
     return conn
 
 
+def _hash_password(password: str, salt: str | None = None) -> str:
+    salt_hex = salt or secrets.token_hex(16)
+    dk = hashlib.pbkdf2_hmac("sha256", password.encode("utf-8"), bytes.fromhex(salt_hex), 120_000)
+    return f"{salt_hex}${dk.hex()}"
+
+
+def _verify_password(password: str, stored: str) -> bool:
+    try:
+        salt_hex, expected_hex = stored.split("$", 1)
+    except ValueError:
+        return False
+    computed = _hash_password(password, salt_hex).split("$", 1)[1]
+    return hmac.compare_digest(computed, expected_hex)
+
+
+def _public_user(row: sqlite3.Row) -> dict[str, Any]:
+    return {
+        "id": row["id"],
+        "email": row["email"],
+        "name": row["name"],
+        "school": row["school"],
+        "createdAt": row["created_at"],
+    }
+
+
 def _seed_lessons() -> list[dict[str, Any]]:
     return [
         {
             "id": "seed_emerald_clauses",
+            "ownerId": DEMO_TEACHER_ID,
             "title": "Clauses & Sentence Structures Quest",
             "subject": "Grade 7 English — Grammar",
             "gradeLevel": "Grade 7",
@@ -199,10 +236,11 @@ def _seed_lessons() -> list[dict[str, Any]]:
         },
         {
             "id": "seed_forest_vocab",
+            "ownerId": DEMO_TEACHER_ID,
             "title": "Enchanted Forest: Parts of Speech",
             "subject": "Grade 6–7 English — Foundations",
             "gradeLevel": "Grade 7",
-            "teacherName": "Mr. Marco Villanueva",
+            "teacherName": "Ms. Elena Reyes",
             "description": "Journey from the Mushroom Hamlet to the Crystal Treehouse while practicing nouns, action verbs, adjectives, and adverbs.",
             "visibility": "public",
             "accessCode": "STX-WOOD",
@@ -242,6 +280,7 @@ def _seed_lessons() -> list[dict[str, Any]]:
         },
         {
             "id": "seed_private_quiz",
+            "ownerId": DEMO_TEACHER_ID,
             "title": "Section 7-Emerald Quarterly Assessment",
             "subject": "Grade 7 English — Private Class Quiz",
             "gradeLevel": "Grade 7",
@@ -289,8 +328,31 @@ def init_db() -> None:
     with _connect() as conn:
         conn.execute(
             """
+            CREATE TABLE IF NOT EXISTS users (
+                id TEXT PRIMARY KEY,
+                email TEXT UNIQUE NOT NULL,
+                name TEXT NOT NULL,
+                school TEXT NOT NULL DEFAULT '',
+                password_hash TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            CREATE TABLE IF NOT EXISTS sessions (
+                token TEXT PRIMARY KEY,
+                user_id TEXT NOT NULL,
+                created_at TEXT NOT NULL,
+                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
+            )
+            """
+        )
+        conn.execute(
+            """
             CREATE TABLE IF NOT EXISTS lessons (
                 id TEXT PRIMARY KEY,
+                owner_id TEXT NOT NULL DEFAULT '',
                 visibility TEXT NOT NULL DEFAULT 'public',
                 access_code TEXT NOT NULL,
                 access_password TEXT NOT NULL DEFAULT '',
@@ -300,16 +362,41 @@ def init_db() -> None:
             )
             """
         )
+        # Lightweight migration if upgrading an older lessons table without owner_id
+        cols = [r["name"] for r in conn.execute("PRAGMA table_info(lessons)").fetchall()]
+        if "owner_id" not in cols:
+            conn.execute("ALTER TABLE lessons ADD COLUMN owner_id TEXT NOT NULL DEFAULT ''")
+            conn.execute("UPDATE lessons SET owner_id = ? WHERE owner_id = ''", (DEMO_TEACHER_ID,))
+
+        # Seed demo teacher account if absent
+        demo = conn.execute("SELECT id FROM users WHERE id = ?", (DEMO_TEACHER_ID,)).fetchone()
+        if not demo:
+            conn.execute(
+                """
+                INSERT INTO users (id, email, name, school, password_hash, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    DEMO_TEACHER_ID,
+                    DEMO_TEACHER_EMAIL,
+                    "Ms. Elena Reyes",
+                    "Emerald Meadows National High School",
+                    _hash_password(DEMO_TEACHER_PASS),
+                    "2026-12-10T08:00:00.000Z",
+                ),
+            )
+
         count = conn.execute("SELECT COUNT(*) FROM lessons").fetchone()[0]
         if count == 0:
             for item in _seed_lessons():
                 conn.execute(
                     """
-                    INSERT INTO lessons (id, visibility, access_code, access_password, downloads, updated_at, payload_json)
-                    VALUES (?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO lessons (id, owner_id, visibility, access_code, access_password, downloads, updated_at, payload_json)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         item["id"],
+                        item["ownerId"],
                         item["visibility"],
                         item["accessCode"].upper(),
                         item.get("accessPassword", ""),
@@ -324,6 +411,33 @@ def init_db() -> None:
 init_db()
 
 
+def _extract_token(authorization: str | None) -> str | None:
+    if not authorization:
+        return None
+    parts = authorization.split(" ", 1)
+    if len(parts) == 2 and parts[0].lower() == "bearer":
+        return parts[1].strip()
+    return None
+
+
+def get_current_user(authorization: str | None = Header(default=None)) -> sqlite3.Row:
+    token = _extract_token(authorization)
+    if not token:
+        raise HTTPException(status_code=401, detail="Please sign in to access your teacher account.")
+    with _connect() as conn:
+        row = conn.execute(
+            """
+            SELECT u.* FROM sessions s
+            JOIN users u ON u.id = s.user_id
+            WHERE s.token = ?
+            """,
+            (token,),
+        ).fetchone()
+    if not row:
+        raise HTTPException(status_code=401, detail="Session expired. Please sign in again.")
+    return row
+
+
 def _find_local_apk() -> Path | None:
     candidates = [
         ROOT_DIR / "downloads" / "SYNTAXTILES.apk",
@@ -335,10 +449,135 @@ def _find_local_apk() -> Path | None:
     return None
 
 
+class RegisterRequest(BaseModel):
+    name: str
+    email: str
+    password: str
+    school: str = ""
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class ProfileUpdateRequest(BaseModel):
+    name: str
+    school: str = ""
+
+
+class PasswordChangeRequest(BaseModel):
+    currentPassword: str
+    newPassword: str
+
+
 class UnlockRequest(BaseModel):
     code: str
     password: str = ""
 
+
+# ==========================================================================
+# Auth & Account Endpoints
+# ==========================================================================
+
+@app.post("/api/auth/register")
+def register_account(req: RegisterRequest) -> dict[str, Any]:
+    name = req.name.strip()
+    email = req.email.strip().lower()
+    school = req.school.strip()
+    if not name or not email or "@" not in email:
+        raise HTTPException(status_code=400, detail="Enter a valid name and email address.")
+    if len(req.password) < 6:
+        raise HTTPException(status_code=400, detail="Password must be at least 6 characters.")
+
+    user_id = f"teacher_{secrets.token_hex(6)}"
+    now = datetime.now(timezone.utc).isoformat()
+    token = secrets.token_urlsafe(32)
+
+    with _connect() as conn:
+        exists = conn.execute("SELECT id FROM users WHERE email = ?", (email,)).fetchone()
+        if exists:
+            raise HTTPException(status_code=409, detail="An account with this email already exists.")
+        conn.execute(
+            """
+            INSERT INTO users (id, email, name, school, password_hash, created_at)
+            VALUES (?, ?, ?, ?, ?, ?)
+            """,
+            (user_id, email, name, school, _hash_password(req.password), now),
+        )
+        conn.execute(
+            "INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)",
+            (token, user_id, now),
+        )
+        conn.commit()
+        user_row = conn.execute("SELECT * FROM users WHERE id = ?", (user_id,)).fetchone()
+
+    return {"token": token, "user": _public_user(user_row)}
+
+
+@app.post("/api/auth/login")
+def login_account(req: LoginRequest) -> dict[str, Any]:
+    email = req.email.strip().lower()
+    with _connect() as conn:
+        user_row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+        if not user_row or not _verify_password(req.password, user_row["password_hash"]):
+            raise HTTPException(status_code=401, detail="Invalid email or password.")
+        token = secrets.token_urlsafe(32)
+        now = datetime.now(timezone.utc).isoformat()
+        conn.execute(
+            "INSERT INTO sessions (token, user_id, created_at) VALUES (?, ?, ?)",
+            (token, user_row["id"], now),
+        )
+        conn.commit()
+    return {"token": token, "user": _public_user(user_row)}
+
+
+@app.post("/api/auth/logout")
+def logout_account(authorization: str | None = Header(default=None)) -> dict[str, bool]:
+    token = _extract_token(authorization)
+    if token:
+        with _connect() as conn:
+            conn.execute("DELETE FROM sessions WHERE token = ?", (token,))
+            conn.commit()
+    return {"ok": True}
+
+
+@app.get("/api/auth/me")
+def get_me(user: sqlite3.Row = Depends(get_current_user)) -> dict[str, Any]:
+    return {"user": _public_user(user)}
+
+
+@app.put("/api/auth/profile")
+def update_profile(req: ProfileUpdateRequest, user: sqlite3.Row = Depends(get_current_user)) -> dict[str, Any]:
+    name = req.name.strip()
+    if not name:
+        raise HTTPException(status_code=400, detail="Name cannot be empty.")
+    school = req.school.strip()
+    with _connect() as conn:
+        conn.execute("UPDATE users SET name = ?, school = ? WHERE id = ?", (name, school, user["id"]))
+        conn.commit()
+        updated = conn.execute("SELECT * FROM users WHERE id = ?", (user["id"],)).fetchone()
+    return {"user": _public_user(updated)}
+
+
+@app.put("/api/auth/password")
+def change_password(req: PasswordChangeRequest, user: sqlite3.Row = Depends(get_current_user)) -> dict[str, bool]:
+    if not _verify_password(req.currentPassword, user["password_hash"]):
+        raise HTTPException(status_code=400, detail="Current password is incorrect.")
+    if len(req.newPassword) < 6:
+        raise HTTPException(status_code=400, detail="New password must be at least 6 characters.")
+    with _connect() as conn:
+        conn.execute(
+            "UPDATE users SET password_hash = ? WHERE id = ?",
+            (_hash_password(req.newPassword), user["id"]),
+        )
+        conn.commit()
+    return {"ok": True}
+
+
+# ==========================================================================
+# Health, APK & Lesson Endpoints
+# ==========================================================================
 
 @app.get("/api/health")
 def health() -> dict[str, str]:
@@ -362,15 +601,20 @@ def download_apk():
 
 
 @app.get("/api/lessons")
-def list_lessons(scope: str = Query("public", pattern="^(public|teacher)$")) -> list[dict[str, Any]]:
+def list_lessons(
+    scope: str = Query("public", pattern="^(public|mine)$"),
+    authorization: str | None = Header(default=None),
+) -> list[dict[str, Any]]:
     with _connect() as conn:
-        if scope == "public":
+        if scope == "mine":
+            user = get_current_user(authorization)
             rows = conn.execute(
-                "SELECT payload_json, downloads FROM lessons WHERE visibility = 'public' ORDER BY updated_at DESC"
+                "SELECT payload_json, downloads FROM lessons WHERE owner_id = ? ORDER BY updated_at DESC",
+                (user["id"],),
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT payload_json, downloads FROM lessons ORDER BY updated_at DESC"
+                "SELECT payload_json, downloads FROM lessons WHERE visibility = 'public' ORDER BY updated_at DESC"
             ).fetchall()
 
     results = []
@@ -408,8 +652,13 @@ def unlock_lesson(req: UnlockRequest) -> dict[str, Any]:
 
 
 @app.put("/api/lessons/{lesson_id}")
-def upsert_lesson(lesson_id: str, payload: dict[str, Any]) -> dict[str, Any]:
+def upsert_lesson(
+    lesson_id: str,
+    payload: dict[str, Any],
+    user: sqlite3.Row = Depends(get_current_user),
+) -> dict[str, Any]:
     payload["id"] = lesson_id
+    payload["ownerId"] = user["id"]
     visibility = "private" if payload.get("visibility") == "private" else "public"
     payload["visibility"] = visibility
     access_code = str(payload.get("accessCode") or "STX-0000").strip().upper()
@@ -420,13 +669,15 @@ def upsert_lesson(lesson_id: str, payload: dict[str, Any]) -> dict[str, Any]:
     payload["updatedAt"] = updated_at
 
     with _connect() as conn:
-        existing = conn.execute("SELECT downloads FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
+        existing = conn.execute("SELECT owner_id, downloads FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
+        if existing and existing["owner_id"] and existing["owner_id"] != user["id"]:
+            raise HTTPException(status_code=403, detail="You can only edit lessons created by your account.")
         downloads = existing["downloads"] if existing else int(payload.get("downloads") or 0)
         payload["downloads"] = downloads
         conn.execute(
             """
-            INSERT INTO lessons (id, visibility, access_code, access_password, downloads, updated_at, payload_json)
-            VALUES (?, ?, ?, ?, ?, ?, ?)
+            INSERT INTO lessons (id, owner_id, visibility, access_code, access_password, downloads, updated_at, payload_json)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?)
             ON CONFLICT(id) DO UPDATE SET
                 visibility = excluded.visibility,
                 access_code = excluded.access_code,
@@ -434,16 +685,19 @@ def upsert_lesson(lesson_id: str, payload: dict[str, Any]) -> dict[str, Any]:
                 updated_at = excluded.updated_at,
                 payload_json = excluded.payload_json
             """,
-            (lesson_id, visibility, access_code, access_password, downloads, updated_at, json.dumps(payload)),
+            (lesson_id, user["id"], visibility, access_code, access_password, downloads, updated_at, json.dumps(payload)),
         )
         conn.commit()
     return payload
 
 
 @app.delete("/api/lessons/{lesson_id}")
-def remove_lesson(lesson_id: str) -> dict[str, bool]:
+def remove_lesson(lesson_id: str, user: sqlite3.Row = Depends(get_current_user)) -> dict[str, bool]:
     with _connect() as conn:
-        conn.execute("DELETE FROM lessons WHERE id = ?", (lesson_id,))
+        existing = conn.execute("SELECT owner_id FROM lessons WHERE id = ?", (lesson_id,)).fetchone()
+        if existing and existing["owner_id"] and existing["owner_id"] != user["id"]:
+            raise HTTPException(status_code=403, detail="You can only delete lessons created by your account.")
+        conn.execute("DELETE FROM lessons WHERE id = ? AND owner_id = ?", (lesson_id, user["id"]))
         conn.commit()
     return {"deleted": True}
 

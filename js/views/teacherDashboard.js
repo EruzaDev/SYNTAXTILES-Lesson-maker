@@ -7,17 +7,20 @@ import {
   deleteLesson,
   generateId,
   generateLessonCode,
-  getTeacherProfile,
-  listAllLessons,
+  getCurrentUser,
+  listMyLessons,
   saveLesson,
-  saveTeacherProfile,
   syncLessonLevels,
   triggerLessonDownload
 } from '../store.js';
 
 export async function renderTeacherDashboard(container, ctx) {
-  const lessons = await listAllLessons();
-  const profile = getTeacherProfile();
+  const user = getCurrentUser();
+  if (!user) {
+    ctx.navigate('account');
+    return;
+  }
+  const lessons = await listMyLessons();
   let filterVis = ctx.dashboardFilter || 'all';
   let searchQuery = ctx.dashboardSearch || '';
 
@@ -91,12 +94,12 @@ export async function renderTeacherDashboard(container, ctx) {
         </div>
 
         <div class="tile-designer-strip" style="margin-bottom:20px; justify-content:space-between;">
-          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap; flex:1;">
-            <strong style="font-family:var(--font-display); font-size:18px;">Teacher Profile:</strong>
-            <input id="teacher-name-input" class="input" style="max-width:220px;" value="${escapeHtml(profile.name)}" placeholder="Your Name" aria-label="Teacher Name" />
-            <input id="teacher-school-input" class="input" style="max-width:300px;" value="${escapeHtml(profile.school || '')}" placeholder="School / Department" aria-label="School Name" />
-            <button type="button" id="btn-save-profile" class="btn btn--ivory btn--sm">Update Profile</button>
+          <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+            <strong style="font-family:var(--font-display); font-size:19px;">Signed in as ${escapeHtml(user.name)}</strong>
+            <span class="pill pill--slate" style="font-family:var(--font-mono);">${escapeHtml(user.email)}</span>
+            ${user.school ? `<span class="helper-text">${escapeHtml(user.school)}</span>` : ''}
           </div>
+          <button type="button" id="btn-open-account" class="btn btn--ivory btn--sm">Account Settings &rarr;</button>
         </div>
 
         <div class="section-toolbar">
@@ -127,15 +130,12 @@ export async function renderTeacherDashboard(container, ctx) {
 
   // Bindings
   container.querySelector('#btn-new-lesson').addEventListener('click', () => {
-    const fresh = createEmptyLesson(getTeacherProfile().name);
+    const fresh = createEmptyLesson(user.name);
     ctx.openStudio(fresh, 1);
   });
 
-  container.querySelector('#btn-save-profile').addEventListener('click', () => {
-    const name = container.querySelector('#teacher-name-input').value.trim() || 'Teacher';
-    const school = container.querySelector('#teacher-school-input').value.trim();
-    saveTeacherProfile({ name, school });
-    ctx.toast('Teacher profile updated!');
+  container.querySelector('#btn-open-account').addEventListener('click', () => {
+    ctx.navigate('account');
   });
 
   container.querySelector('#dash-search').addEventListener('input', (e) => {
@@ -159,7 +159,7 @@ export async function renderTeacherDashboard(container, ctx) {
         title: parsed.title || 'Imported Lesson',
         subject: parsed.subject || 'Grade 7 English',
         gradeLevel: parsed.grade_level || parsed.gradeLevel || 'Grade 7',
-        teacherName: parsed.teacher_name || parsed.teacherName || getTeacherProfile().name,
+        teacherName: parsed.teacher_name || parsed.teacherName || user.name,
         description: parsed.description || '',
         visibility: parsed.visibility === 'private' ? 'private' : 'public',
         accessCode: parsed.access_code || parsed.accessCode || generateLessonCode(),
