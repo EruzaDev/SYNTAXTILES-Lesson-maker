@@ -163,37 +163,49 @@ function renderPlayableLevel(stage, lesson, level, state, rerenderAll) {
   }
 
   const q = questions[state.questionIdx];
+  const stageSlotsHTML = questions
+    .map((_item, idx) => {
+      const slotState =
+        idx < state.questionIdx ? 'is-done' : idx === state.questionIdx ? 'is-active' : 'is-locked';
+      return `
+        <div class="old-stage-slot ${slotState}">
+          <span class="old-stage-num">Q${idx + 1}</span>
+          <span class="old-stage-state">${idx < state.questionIdx ? 'DONE' : idx === state.questionIdx ? 'ACTIVE' : 'LOCKED'}</span>
+        </div>
+      `;
+    })
+    .join('');
+
   stage.innerHTML = `
-    <div class="section-toolbar" style="margin-bottom:12px;">
-      <div>
-        <span class="pill pill--emerald">Level ${level.number}: ${escapeHtml(level.title)}</span>
-        <span class="pill pill--gold" style="font-family:var(--font-mono); margin-left:6px;">
-          Question ${state.questionIdx + 1} / ${questions.length}
-        </span>
-      </div>
-      <span class="pill pill--slate" style="font-family:var(--font-mono);">${q.points || 10} pts</span>
+    <!-- Authentic Old SYNTAXTILES Wooden Top HUD -->
+    <div class="old-game-hud">
+      <span class="old-hud-title">LEVEL ${level.number} &bull; ROUND ${state.questionIdx + 1} / ${questions.length}</span>
+      <span class="old-hud-score">★ ${state.levelCorrect * (q.points || 10)}</span>
     </div>
 
-    <div class="play-stage-card">
-      <h2 style="margin:0 0 8px; font-family:var(--font-display); font-size:24px; color:var(--parchment-ink);">
-        ${escapeHtml(q.prompt || 'Solve this tile challenge!')}
-      </h2>
+    <!-- Authentic Dark-Slate Recessed Question Progress Tray -->
+    <div class="old-stage-tray">
+      ${stageSlotsHTML}
+    </div>
 
-      ${
-        q.sentence
-          ? `<div class="sentence-board"><div class="sentence-board-inner">${escapeHtml(q.sentence)}</div></div>`
-          : ''
-      }
-
-      <div id="question-interactive-area"></div>
-      <div id="question-feedback-area"></div>
-
-      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:16px;">
-        <button type="button" id="btn-check-answer" class="btn btn--emerald btn--lg">Check Answer</button>
-        <button type="button" id="btn-next-question" class="btn btn--gold btn--lg" style="display:none;">
-          ${state.questionIdx + 1 < questions.length ? 'Next Question →' : 'Finish Level ★'}
-        </button>
+    <!-- Authentic Wooden-Framed Parchment Sentence & Prompt Board -->
+    <div class="sentence-board" style="margin-top:14px;">
+      <div class="sentence-board-inner">
+        <div style="font-family:var(--font-display); font-size:21px; color:var(--wood-bevel); margin-bottom:${q.sentence ? '8px' : '0'};">
+          ${escapeHtml(q.prompt || 'Solve this tile challenge!')}
+        </div>
+        ${q.sentence ? `<div style="font-size:18px; color:var(--parchment-ink); font-weight:600;">${escapeHtml(q.sentence)}</div>` : ''}
       </div>
+    </div>
+
+    <div id="question-interactive-area"></div>
+    <div id="question-feedback-area"></div>
+
+    <div style="display:flex; justify-content:center; gap:12px; margin-top:16px;">
+      <button type="button" id="btn-check-answer" class="btn btn--emerald btn--lg">Check Answer</button>
+      <button type="button" id="btn-next-question" class="btn btn--gold btn--lg" style="display:none;">
+        ${state.questionIdx + 1 < questions.length ? 'Next Question →' : 'Finish Level ★'}
+      </button>
     </div>
   `;
 

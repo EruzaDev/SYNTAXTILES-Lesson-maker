@@ -41,8 +41,8 @@ export function renderAdventureMap(container, opts) {
       const isNext = dot.segIndex === activeLevelIndex;
       const isDone = Boolean(completedMap[dot.segIndex]);
       const r = isNext ? 4.4 : isDone ? 3.8 : 3.2;
-      const fill = isNext ? '#FFE875' : isDone ? '#FFF0A0' : '#FFF8E2';
-      const opacity = isNext ? '0.98' : isDone ? '0.92' : '0.80';
+      const fill = isNext ? map.trailColor : isDone ? map.accentLight : '#FFF8E2';
+      const opacity = isNext ? '0.98' : isDone ? '0.92' : '0.82';
       return `
         <circle cx="${cx}" cy="${(Number(cy) + 1.5).toFixed(1)}" r="${(r + 1.4).toFixed(1)}" fill="rgba(46,20,5,0.78)" />
         <circle cx="${cx}" cy="${cy}" r="${r}" fill="${fill}" opacity="${opacity}" />
