@@ -40,7 +40,7 @@ DEMO_TEACHER_ID = "teacher_demo_elena"
 DEMO_TEACHER_EMAIL = "elena@syntaxtiles.edu"
 DEMO_TEACHER_PASS = "teacher123"
 
-app = FastAPI(title="SYNTAXTILES Lesson Maker API", version="1.1.1")
+app = FastAPI(title="SYNTAXTILES Lesson Maker API", version="1.1.2")
 
 app.add_middleware(
     CORSMiddleware,

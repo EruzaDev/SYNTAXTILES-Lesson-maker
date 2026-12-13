@@ -35,7 +35,7 @@ export async function renderLessonsCorner(container, ctx) {
             </p>
             <div class="hero-cta-row">
               <a class="btn btn--gold" href="${APK_RELEASE_URL}" target="_blank" rel="noopener noreferrer">
-                Download APK v1.1.1
+                Download APK v1.1.2
               </a>
               <a class="btn btn--ivory" href="${EXE_RELEASE_URL}" target="_blank" rel="noopener noreferrer">
                 Windows EXE

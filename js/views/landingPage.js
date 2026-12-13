@@ -55,7 +55,7 @@ export function renderLandingPage(container, ctx) {
         <div class="landing-hero-grid">
           <div class="landing-hero-copy">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-              <span class="pill pill--gold">Release v1.1.1 Live</span>
+              <span class="pill pill--gold">Release v1.1.2 Live</span>
               <span class="pill pill--emerald">Companion Lesson Maker</span>
             </div>
 
@@ -74,7 +74,7 @@ export function renderLandingPage(container, ctx) {
             <div class="hero-cta-row" style="margin-top:20px;">
               <a class="btn btn--gold btn--lg" href="https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES.apk" target="_blank" rel="noopener noreferrer">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Download APK v1.1.1
+                Download APK v1.1.2
               </a>
               <a class="btn btn--slate btn--lg" href="https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES.exe" target="_blank" rel="noopener noreferrer">
                 Windows EXE
