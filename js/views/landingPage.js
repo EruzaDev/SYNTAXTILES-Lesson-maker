@@ -55,7 +55,7 @@ export function renderLandingPage(container, ctx) {
         <div class="landing-hero-grid">
           <div class="landing-hero-copy">
             <div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:14px;">
-              <span class="pill pill--gold">Release v1.1.2 Live</span>
+              <span class="pill pill--gold">Release v1.1.5 Live</span>
               <span class="pill pill--emerald">Companion Lesson Maker</span>
             </div>
 
@@ -74,7 +74,7 @@ export function renderLandingPage(container, ctx) {
             <div class="hero-cta-row" style="margin-top:20px;">
               <a class="btn btn--gold btn--lg" href="https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES.apk" target="_blank" rel="noopener noreferrer">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                Download APK v1.1.2
+                Download APK v1.1.5
               </a>
               <a class="btn btn--slate btn--lg" href="https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES.exe" target="_blank" rel="noopener noreferrer">
                 Windows EXE
@@ -236,12 +236,12 @@ export function renderLandingPage(container, ctx) {
               Ready to Start Your Grammar Adventure?
             </h2>
             <p style="margin:0; color:#CBD5E1; font-size:14.5px;">
-              Download SYNTAXTILES v1.1.2 for Android, Windows, or Linux, try public lessons in Lessons Corner, or create a free teacher account to unlock Teacher Dashboard &amp; Lesson Studio.
+              Download SYNTAXTILES v1.1.5 for Android, Windows, or Linux, try public lessons in Lessons Corner, or create a free teacher account to unlock Teacher Dashboard &amp; Lesson Studio.
             </p>
           </div>
           <div class="hero-cta-row">
             <a class="btn btn--gold btn--lg" href="https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES.apk" target="_blank" rel="noopener noreferrer">
-              Download APK v1.1.2
+              Download APK v1.1.5
             </a>
             <a class="btn btn--slate" href="https://github.com/EruzaDev/SYNTAXTILES/releases/latest/download/SYNTAXTILES.exe" target="_blank" rel="noopener noreferrer">
               Windows EXE
@@ -253,6 +253,35 @@ export function renderLandingPage(container, ctx) {
               ${user ? 'Go to Teacher Dashboard' : 'Create Teacher Account'}
             </button>
           </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- DEVELOPMENT TEAM -->
+    <section class="wood-panel" style="margin-top:26px;">
+      <div class="parchment-body">
+        <div class="landing-section-head">
+          <span class="ribbon-header">Development Team</span>
+          <p class="hero-sub" style="margin:10px auto 0; text-align:center;">
+            Built by the SYNTAXTILES development team.
+          </p>
+        </div>
+
+        <div class="dev-team-grid">
+          <a class="feature-tile-card dev-member-card" href="https://github.com/EruzaDev" target="_blank" rel="noopener noreferrer">
+            <div class="dev-member-avatar" aria-hidden="true">E</div>
+            <div>
+              <h3>EruzaDev</h3>
+              <p>SYNTAXTILES Developer &bull; github.com/EruzaDev</p>
+            </div>
+          </a>
+          <a class="feature-tile-card dev-member-card" href="https://github.com/jiannxyz" target="_blank" rel="noopener noreferrer">
+            <div class="dev-member-avatar dev-member-avatar--emerald" aria-hidden="true">J</div>
+            <div>
+              <h3>jiannxyz</h3>
+              <p>SYNTAXTILES Developer &bull; github.com/jiannxyz</p>
+            </div>
+          </a>
         </div>
       </div>
     </section>

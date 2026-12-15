@@ -711,6 +711,46 @@ button {
   padding: 22px 24px;
 }
 
+.dev-team-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 16px;
+}
+
+.dev-member-card {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  text-decoration: none;
+  color: inherit;
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.dev-member-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 18px rgba(35, 25, 16, 0.14);
+}
+
+.dev-member-avatar {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, #F59E0B 0%, #D97706 100%);
+  border: 2px solid #92400E;
+  color: #FFFBF0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dev-member-avatar--emerald {
+  background: linear-gradient(180deg, #10B981 0%, #047857 100%);
+  border-color: #064E3B;
+}
+
 /* ==========================================================================
    Hero Banner (Lessons Corner & App Download)
    ========================================================================== */
