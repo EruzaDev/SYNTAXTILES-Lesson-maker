@@ -256,35 +256,6 @@ export function renderLandingPage(container, ctx) {
         </div>
       </div>
     </section>
-
-    <!-- DEVELOPMENT TEAM -->
-    <section class="wood-panel" style="margin-top:26px;">
-      <div class="parchment-body">
-        <div class="landing-section-head">
-          <span class="ribbon-header">Development Team</span>
-          <p class="hero-sub" style="margin:10px auto 0; text-align:center;">
-            Built by the SYNTAXTILES development team.
-          </p>
-        </div>
-
-        <div class="dev-team-grid">
-          <a class="feature-tile-card dev-member-card" href="https://github.com/EruzaDev" target="_blank" rel="noopener noreferrer">
-            <div class="dev-member-avatar" aria-hidden="true">E</div>
-            <div>
-              <h3>EruzaDev</h3>
-              <p>SYNTAXTILES Developer &bull; github.com/EruzaDev</p>
-            </div>
-          </a>
-          <a class="feature-tile-card dev-member-card" href="https://github.com/jiannxyz" target="_blank" rel="noopener noreferrer">
-            <div class="dev-member-avatar dev-member-avatar--emerald" aria-hidden="true">J</div>
-            <div>
-              <h3>jiannxyz</h3>
-              <p>SYNTAXTILES Developer &bull; github.com/jiannxyz</p>
-            </div>
-          </a>
-        </div>
-      </div>
-    </section>
   `;
 
   // Interactive phone screen switcher
